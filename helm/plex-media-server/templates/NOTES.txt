@@ -1,8 +1,0 @@
-Thank you for installing {{ .Chart.Name }}.
-
-Your release is named {{ .Release.Name }}.
-
-  Transmission: http://{{ .Values.transmission.host }}
-  Filebrowser:  http://{{ .Values.filebrowser.host }} (user: {{ .Values.filebrowser.admin.username }})
-
-The media library lives in the PVC pms-config-{{ include "pms-chart.fullname" . }}-0.

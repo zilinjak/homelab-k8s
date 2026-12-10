@@ -1,0 +1,39 @@
+timezone: Europe/Prague
+
+# Shared media library. The PVC keeps the name it got from the old Plex StatefulSet;
+# it is not managed by this chart and must exist before deploying.
+media:
+  existingClaim: pms-config-plex-media-server-0
+
+transmission:
+  image: ghcr.io/linuxserver/transmission:latest
+  # Settings, resume data and .torrent files. Also inherited from the old StatefulSet.
+  config:
+    existingClaim: transmission-config-plex-media-server-0
+  ingress:
+    className: nginx
+    host: transmission.local
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+filebrowser:
+  image: filebrowser/filebrowser:latest
+  ingress:
+    className: nginx
+    host: filebrowser.local
+  # Filebrowser's database is an emptyDir, so quick-setup runs on every start and these
+  # credentials always apply. passwordHash is bcrypt:
+  #   docker run --rm filebrowser/filebrowser hash '<password>'
+  admin:
+    username: admin
+    passwordHash: ""
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

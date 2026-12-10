@@ -1,0 +1,12 @@
+apiVersion: v2
+name: media
+description: Transmission and Filebrowser on top of the shared media library volume
+type: application
+version: 1.0.0
+keywords:
+- transmission
+- filebrowser
+- media
+sources:
+- https://github.com/linuxserver/docker-transmission
+- https://github.com/filebrowser/filebrowser

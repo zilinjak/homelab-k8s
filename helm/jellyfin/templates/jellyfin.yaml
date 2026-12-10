@@ -41,8 +41,7 @@ spec:
           requiredDuringSchedulingIgnoredDuringExecution:
             - labelSelector:
                 matchLabels:
-                  app.kubernetes.io/name: plex-media-server
-                  app.kubernetes.io/instance: {{ .Values.media.plexInstance }}
+                  app.kubernetes.io/name: {{ .Values.media.colocateWith }}
               topologyKey: kubernetes.io/hostname
       containers:
         - name: jellyfin

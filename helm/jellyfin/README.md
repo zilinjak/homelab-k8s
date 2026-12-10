@@ -1,13 +1,12 @@
 # Jellyfin
 
 Runs in the `plex-media-server` namespace and reads the shared media volume
-(`pms-config-plex-media-server-0`). The volume keeps its historical name because it is owned by
-the `plex-media-server` StatefulSet, which now only runs Transmission and Filebrowser - Plex
-itself has been retired.
+(`pms-config-plex-media-server-0`). The volume and namespace keep their historical names from
+Plex, which has been retired; the volume is now written to by Transmission (`helm/media`).
 
 - UI: `http://jellyfin.internal.zilinek.fun` / `https://jellyfin.zilinek.cloud`
 - The media volume is ReadWriteOnce, so a required pod affinity keeps Jellyfin on the same node
-  as the `plex-media-server` pod.
+  as the `transmission` pod (`media.colocateWith`).
 - The library is mounted **read-only**; Jellyfin's database, metadata and images live in the
   separate `jellyfin-config` PVC. `/cache` (transcodes) is an emptyDir.
 
@@ -22,8 +21,6 @@ itself has been retired.
 
 1. Open the UI and finish the setup wizard (create the admin user) and add the libraries above.
 2. Only after that, set `publicIngress.enabled: true` to expose `jellyfin.zilinek.cloud`.
-3. Sonarr can notify Jellyfin at `http://jellyfin.plex-media-server.svc.cluster.local:8096`
-   with an API key created in Dashboard -> API Keys.
 
 ## Validate
 

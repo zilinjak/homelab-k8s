@@ -1,6 +1,8 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
+  # Historical name. Keep it: deleting an Application orphans its resources instead of
+  # pruning them, and the namespace holds the media volume.
   name: plex-media-server
   namespace: argocd
 spec:
@@ -8,24 +10,20 @@ spec:
   source:
     repoURL: "https://github.com/zilinjak/homelab-k8s.git"
     targetRevision: HEAD
-    path: helm/plex-media-server
+    path: helm/media
     helm:
       values: |
         transmission:
-          host: transmission.internal.zilinek.fun
-          ingressClassName: "nginx"
+          ingress:
+            host: transmission.internal.zilinek.fun
 
         filebrowser:
-          host: filebrowser.internal.zilinek.fun
-          ingressClassName: "nginx"
+          ingress:
+            host: filebrowser.internal.zilinek.fun
           admin:
             username: admin
-            # bcrypt hash, see helm/plex-media-server/README.md
+            # bcrypt hash, see helm/media/README.md
             passwordHash: "$2a$10$IqylQCY3z8VX2tbmdP8lceJnzu7n6HvKMG/CKrs7HUp/d3qNH95ly"
-
-        media:
-          storageClassName: "longhorn-static"
-          storage: 700Gi
   destination:
     server: https://kubernetes.default.svc
     namespace: plex-media-server
