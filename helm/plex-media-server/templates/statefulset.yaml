@@ -26,9 +26,6 @@ spec:
       securityContext:
         runAsUser: 0
         fsGroup: 0
-      {{- if .Values.runtimeClassName }}
-      runtimeClassName: {{ .Values.runtimeClassName | quote }}
-      {{- end }}
       serviceAccountName: {{ include "pms-chart.serviceAccountName" . }}
       tolerations:
         {{- toYaml .Values.tolerations | nindent 8 }}
@@ -37,61 +34,13 @@ spec:
       affinity:
         {{- toYaml .Values.affinity | nindent 8 }}
       volumes:
-      {{- if .Values.pms.configExistingClaim }}
-      - name: pms-config
-        persistentVolumeClaim:
-          claimName: {{ .Values.pms.configExistingClaim | quote }}
-      {{- end }}
-      - name: pms-transcode
-        emptyDir: {}
-      - name: transmission-config
-        emptyDir: {}
-      - name: transmission-watch
-        emptyDir: {}
-      - name: filebrowser-database
-        emptyDir: {}
-      - name: filebrowser-config
+      # pms-config, transmission-* and filebrowser-* PVCs are injected from volumeClaimTemplates.
+      # filebrowser's database is deliberately ephemeral: it is bootstrapped on every start, which
+      # is the only moment filebrowser applies FB_USERNAME / FB_PASSWORD.
+      - name: filebrowser-state
         emptyDir: {}
       terminationGracePeriodSeconds: 120
       containers:
-      - name: {{ include "pms-chart.fullname" . }}-pms
-        image: {{ include "pms-chart.image" . }}
-        imagePullPolicy: {{ .Values.image.pullPolicy }}
-        ports:
-        - containerPort: 32400
-          name: pms
-        env:
-        {{- if .Values.publicIngress.enabled }}
-        - name: ADVERTISE_IP
-          value: https://{{ .Values.publicIngress.url }}
-        {{- end }}
-        - name: PLEX_CLAIM
-          value: {{ .Values.pms.plex_claim | quote }}
-        {{- if .Values.pms.gpu.nvidia.enabled }}
-        - name: NVIDIA_VISIBLE_DEVICES
-          value: all
-        - name: NVIDIA_DRIVER_CAPABILITIES
-          value: compute,video,utility
-        {{- end }}
-        {{- with .Values.pms.resources }}
-        resources:
-          limits:
-          {{- with .limits }}
-            {{ toYaml . | indent 12 | trim }}
-          {{- end }}
-          {{- if and $.Values.pms.gpu.nvidia.enabled (not (hasKey .limits "nvidia.com/gpu")) }}
-            nvidia.com/gpu: 1
-          {{- end }}
-          {{- if .requests }}
-          requests:
-            {{ toYaml .requests | indent 12 | trim }}
-          {{- end }}
-        {{- end }}
-        volumeMounts:
-        - name: pms-config
-          mountPath: /config
-        - name: pms-transcode
-          mountPath: /transcode
       - name: transmission
         image: ghcr.io/linuxserver/transmission
         env:
@@ -122,6 +71,13 @@ spec:
       - name: filebrowser
         image: filebrowser/filebrowser
         imagePullPolicy: IfNotPresent
+        env:
+        - name: FB_DATABASE
+          value: /state/filebrowser.db
+        - name: FB_USERNAME
+          value: {{ .Values.filebrowser.admin.username | quote }}
+        - name: FB_PASSWORD
+          value: {{ .Values.filebrowser.admin.passwordHash | quote }}
         ports:
         - containerPort: 80
           name: http
@@ -129,28 +85,27 @@ spec:
         volumeMounts:
         - mountPath: /srv
           name: pms-config
-        - mountPath: /database
-          name: filebrowser-database
-        - mountPath: /config
-          name: filebrowser-config
-  {{- if not .Values.pms.configExistingClaim }}
+        - mountPath: /state
+          name: filebrowser-state
+  # Immutable once created. Names and sizes must stay as they are so the existing
+  # PVCs (most importantly the media volume pms-config-<fullname>-0) keep matching.
   volumeClaimTemplates:
   - metadata:
       name: pms-config
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      {{- if .Values.pms.storageClassName }}
-      storageClassName: {{ .Values.pms.storageClassName }}
+      {{- if .Values.media.storageClassName }}
+      storageClassName: {{ .Values.media.storageClassName }}
       {{- end }}
       resources:
         requests:
-          storage: {{ .Values.pms.configStorage }}
+          storage: {{ .Values.media.storage }}
   - metadata:
       name: transmission-config
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      {{- if .Values.pms.storageClassName }}
-      storageClassName: {{ .Values.pms.storageClassName }}
+      {{- if .Values.media.storageClassName }}
+      storageClassName: {{ .Values.media.storageClassName }}
       {{- end }}
       resources:
         requests:
@@ -159,8 +114,8 @@ spec:
       name: transmission-watch
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      {{- if .Values.pms.storageClassName }}
-      storageClassName: {{ .Values.pms.storageClassName }}
+      {{- if .Values.media.storageClassName }}
+      storageClassName: {{ .Values.media.storageClassName }}
       {{- end }}
       resources:
         requests:
@@ -169,8 +124,8 @@ spec:
       name: filebrowser-database
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      {{- if .Values.pms.storageClassName }}
-      storageClassName: {{ .Values.pms.storageClassName }}
+      {{- if .Values.media.storageClassName }}
+      storageClassName: {{ .Values.media.storageClassName }}
       {{- end }}
       resources:
         requests:
@@ -179,10 +134,9 @@ spec:
       name: filebrowser-config
     spec:
       accessModes: [ "ReadWriteOnce" ]
-      {{- if .Values.pms.storageClassName }}
-      storageClassName: {{ .Values.pms.storageClassName }}
+      {{- if .Values.media.storageClassName }}
+      storageClassName: {{ .Values.media.storageClassName }}
       {{- end }}
       resources:
         requests:
           storage: 1Gi
-  {{- end }}

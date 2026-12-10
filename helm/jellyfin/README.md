@@ -1,19 +1,22 @@
 # Jellyfin
 
-Runs in the `plex-media-server` namespace and reads the existing Plex media volume
-(`pms-config-plex-media-server-0`), so both servers see the same files during the migration.
+Runs in the `plex-media-server` namespace and reads the shared media volume
+(`pms-config-plex-media-server-0`). The volume keeps its historical name because it is owned by
+the `plex-media-server` StatefulSet, which now only runs Transmission and Filebrowser - Plex
+itself has been retired.
 
-- UI: `http://jellyfin.internal.zilinek.fun`
-- The media volume is ReadWriteOnce, so a required pod affinity keeps Jellyfin on Plex's node.
+- UI: `http://jellyfin.internal.zilinek.fun` / `https://jellyfin.zilinek.cloud`
+- The media volume is ReadWriteOnce, so a required pod affinity keeps Jellyfin on the same node
+  as the `plex-media-server` pod.
 - The library is mounted **read-only**; Jellyfin's database, metadata and images live in the
   separate `jellyfin-config` PVC. `/cache` (transcodes) is an emptyDir.
 
 ## Library paths
 
-| Jellyfin library | Content type | Path in Jellyfin | Path in Plex             |
+| Jellyfin library | Content type | Path in Jellyfin | Path on the media volume |
 |------------------|--------------|------------------|--------------------------|
-| Movies           | Movies       | `/media/movies`  | `/config/Library/Movies` |
-| TV Shows         | Shows        | `/media/tv`      | `/config/Library/Series` |
+| Movies           | Movies       | `/media/movies`  | `Library/Movies`         |
+| TV Shows         | Shows        | `/media/tv`      | `Library/Series`         |
 
 ## First start
 
@@ -21,11 +24,6 @@ Runs in the `plex-media-server` namespace and reads the existing Plex media volu
 2. Only after that, set `publicIngress.enabled: true` to expose `jellyfin.zilinek.cloud`.
 3. Sonarr can notify Jellyfin at `http://jellyfin.plex-media-server.svc.cluster.local:8096`
    with an API key created in Dashboard -> API Keys.
-
-## Finishing the migration
-
-Once Plex is gone, move the media to a volume owned by Jellyfin (or have Jellyfin mount the
-current PVC directly), and set `media.readOnly: false` if Jellyfin should manage files.
 
 ## Validate
 

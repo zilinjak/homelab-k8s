@@ -16,12 +16,13 @@ cache:
   sizeLimit: 20Gi
 
 media:
+  # Historical name; the PVC is owned by the plex-media-server StatefulSet (now transmission + filebrowser).
   existingClaim: pms-config-plex-media-server-0
-  # ReadWriteOnce storage must be mounted on the same node as Plex.
+  # ReadWriteOnce storage must be mounted on the same node as that StatefulSet's pod.
   plexInstance: plex-media-server
-  # Plex owns the library during the migration, so Jellyfin only reads it.
+  # Transmission/filebrowser manage the files, Jellyfin only reads them.
   readOnly: true
-  # Each entry is mounted from the Plex volume at /media/<name>.
+  # Each entry is mounted from the media volume at /media/<name>.
   libraries:
     - name: movies
       subPath: Library/Movies

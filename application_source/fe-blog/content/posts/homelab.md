@@ -41,7 +41,7 @@ The links are clickable 👀 with more about the topic.
 | **Cluster**       | Storage vs non-storage nodes configuration                                                                    | ❌          |
 | **Security**      | Secrets management with ArgoCD + Kubernetes - https://external-secrets.io/latest/ or argocd plugin for Azure  | ❌          |
 | **Security**      | Network security (Firewall, VPN, etc.)                                                                        | ❌          |
-| **Projects**      | Plex media server                                                                                             | ✅          |
+| **Projects**      | Jellyfin media server (replaced Plex)                                                                         | ✅          |
 | **Projects**      | Torrent server                                                                                                | ✅          |
 | **Projects**      | PiHole + DNS configuration                                                                                    | ✅          |
 | **Projects**      | Longhorn storage system                                                                                       | ✅          |

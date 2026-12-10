@@ -1,14 +1,14 @@
 apiVersion: v2
-appVersion: 1.41.3
-description: A Helm chart for deploying a PMS server to a Kubernetes cluster
-home: https://www.plex.tv
-icon: https://www.plex.tv/wp-content/themes/plex/assets/img/favicons/plex-152.png
+description: Transmission and Filebrowser on top of the media library volume (formerly also Plex)
 keywords:
-- plex
-- pms
-- Personal Media Server
+- transmission
+- filebrowser
+- media
+# Kept as plex-media-server: the name feeds the StatefulSet selector labels and the PVC names,
+# both of which are immutable and hold the media library.
 name: plex-media-server
 sources:
-- https://github.com/plexinc/pms-docker
+- https://github.com/linuxserver/docker-transmission
+- https://github.com/filebrowser/filebrowser
 type: application
-version: 0.8.0
+version: 0.9.0

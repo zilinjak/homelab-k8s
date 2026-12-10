@@ -26,7 +26,7 @@ I have decided to create a homelab, mainly to improve my skills in k8s and knowl
 - [ ] Add PrometheusStack ( Loki, Tempo, OtelCollector )
 - [ ] Documentation App - how does the infra look like
 - [ ] JVM Memory and CPU analysis - mainly what GC adds what overhead
-- [x] Plex server
+- [x] Jellyfin media server (replaced Plex)
 - [ ] More nodes?
 
 ## Developer notes
