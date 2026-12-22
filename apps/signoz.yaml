@@ -26,6 +26,22 @@ spec:
               memory: 512Mi
             limits:
               memory: 2Gi
+          settings:
+            background_pool_size: 4
+            # must stay below background_pool_size * 2, or ClickHouse refuses to start
+            merge_tree/number_of_free_entries_in_pool_to_execute_mutation: 5
+            merge_tree/number_of_free_entries_in_pool_to_lower_max_size_of_merge: 2
+            merge_tree/number_of_free_entries_in_pool_to_execute_optimize_entire_partition: 6
+          files:
+            config.d/zz-disable-system-logs.xml: |
+              <clickhouse>
+                <metric_log remove="1"/>
+                <trace_log remove="1"/>
+                <processors_profile_log remove="1"/>
+                <zookeeper_log remove="1"/>
+                <aggregated_zookeeper_log remove="1"/>
+                <asynchronous_metric_log remove="1"/>
+              </clickhouse>
 
         keeper:
           replicaCount: 1
