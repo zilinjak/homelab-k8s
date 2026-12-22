@@ -23,6 +23,7 @@ spec:
               namespaces:
                 - kube-system
                 - longhorn
+                - monitoring
           hostMetrics:
             enabled: true
             collectionInterval: 60s
