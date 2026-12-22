@@ -3,4 +3,4 @@ name: jellyfin
 description: Jellyfin serving the shared media library volume
 type: application
 version: 0.1.0
-appVersion: "12.2"
+appVersion: "12.4"
