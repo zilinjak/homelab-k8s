@@ -23,10 +23,10 @@ spec:
           resources:
             requests:
               cpu: 300m
-              memory: 1536Mi
+              memory: 2048Mi
             # ClickHouse caps itself at 90% of this limit
             limits:
-              memory: 1536Mi
+              memory: 2048Mi
           settings:
             background_pool_size: 4
             # must stay below background_pool_size * 2, or ClickHouse refuses to start
