@@ -7,7 +7,7 @@ I have decided to create a homelab, mainly to improve my skills in k8s and knowl
 - [x] Ingress nginx controller
 - [x] PiHole
 - [x] Forwarded dns traffic on the router to PiHole ( secondary DNS is google - 8.8.8.8 )
-- [x] PrometheusStack ( Prometheus, Grafana )
+- [x] SigNoz ( logs, traces, metrics via OpenTelemetry Collector; replaced the Prometheus / Loki / Tempo / Grafana stack )
 - [x] OpenVPN setup 
 
 ## In progress
@@ -20,10 +20,9 @@ I have decided to create a homelab, mainly to improve my skills in k8s and knowl
 - [ ] Secrets solution, possible this - https://utkuozdemir.org/blog/argocd-helm-secrets/
    - See [this](https://docs.k3s.io/cli/secrets-encrypt)
    - We dont want secrets in repo, currently they are there
-- [ ] Fix PrometheusStack ( Alerts + Metrics from etcd, proxy, scheduler - more [here](https://github.com/k3s-io/k3s/issues/6207) and [here](https://github.com/k3s-io/k3s/issues/3619) ) 
+- [ ] Cluster metrics + pod logs into SigNoz ( k8s-infra chart )
 - [x] HTTPS Certs
 - [x] LongHorn
-- [ ] Add PrometheusStack ( Loki, Tempo, OtelCollector )
 - [ ] Documentation App - how does the infra look like
 - [ ] JVM Memory and CPU analysis - mainly what GC adds what overhead
 - [x] Jellyfin media server (replaced Plex)

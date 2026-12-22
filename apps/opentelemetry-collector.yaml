@@ -75,25 +75,6 @@ spec:
                     - from: connection
           
           exporters:
-            # Tempo for traces
-            otlp/tempo:
-              endpoint: tempo.monitoring.svc.cluster.local:4317
-              tls:
-                insecure: true
-            
-            # Loki for logs (using OTLP)
-            otlphttp/loki:
-              endpoint: http://loki-gateway.monitoring.svc.cluster.local/otlp
-              tls:
-                insecure: true
-            
-            # Prometheus for metrics
-            prometheusremotewrite:
-              endpoint: http://prometheus-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090/api/v1/write
-              tls:
-                insecure: true
-            
-            # Debug exporter
             debug:
               verbosity: normal
           
@@ -102,17 +83,17 @@ spec:
               traces:
                 receivers: [otlp]
                 processors: [memory_limiter, k8sattributes, batch]
-                exporters: [otlp/tempo, debug]
+                exporters: [debug]
               metrics:
                 receivers: [otlp]
                 processors: [memory_limiter, k8sattributes, batch]
-                exporters: [prometheusremotewrite, debug]
+                exporters: [debug]
               logs:
                 receivers: [otlp]
                 processors: [memory_limiter, k8sattributes, batch]
-                exporters: [otlphttp/loki, debug]
+                exporters: [debug]
         serviceMonitor:
-          enabled: true
+          enabled: false
         ports:
           metrics:
             enabled: true
