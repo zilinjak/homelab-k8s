@@ -16,7 +16,7 @@ spec:
         logLevel: 'info'
         targetNamespace: 'external-dns'
         domainFilter: 'internal.zilinek.fun'
-        dryRun: true
+        dryRun: false
         cloudflare:
           enabled: true
           domainFilter: 'zilinek.cloud'

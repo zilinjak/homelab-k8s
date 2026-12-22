@@ -26,6 +26,7 @@ spec:
         - --policy=sync
         - --provider=pihole
         - --pihole-server={{ .Values.piholeServer }}
+        - --pihole-api-version=6
         - --domain-filter={{ .Values.domainFilter }}
         - --log-level={{ .Values.logLevel }}
         - --log-format=text
