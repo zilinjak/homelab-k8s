@@ -1,0 +1,215 @@
+{{- if .Values.otelDeployment.enabled -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "otelDeployment.fullname" . }}
+  namespace: {{ include "k8s-infra.namespace" . }}
+  labels:
+    {{- include "otelDeployment.labels" . | nindent 4 }}
+  {{- if .Values.otelDeployment.annotations }}
+  annotations:
+    {{ toYaml .Values.otelDeployment.annotations | nindent 4 }}
+  {{- end }}
+spec:
+  revisionHistoryLimit: {{ .Values.otelDeployment.revisionHistoryLimit }}
+  selector:
+    matchLabels:
+      {{- include "otelDeployment.selectorLabels" . | nindent 6 }}
+  minReadySeconds: {{ .Values.otelDeployment.minReadySeconds }}
+  progressDeadlineSeconds: {{ .Values.otelDeployment.progressDeadlineSeconds }}
+  replicas: {{ .Values.otelDeployment.replicaCount }}
+  strategy:
+    {{- if kindIs "map" .Values.otelDeployment.strategy }}
+    {{- toYaml .Values.otelDeployment.strategy | nindent 4 }}
+    {{- else }}
+    type: {{ .Values.otelDeployment.strategy | default "RollingUpdate" }}
+    {{- end }}
+  template:
+    metadata:
+      annotations:
+        {{- with .Values.otelDeployment.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+        checksum/config: {{ include (print $.Template.BasePath "/otel-deployment/configmap.yaml") . | sha256sum }}
+      labels:
+        {{- include "otelDeployment.selectorLabels" . | nindent 8 }}
+        {{- with .Values.otelDeployment.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- include "otelDeployment.imagePullSecrets" . | indent 6 }}
+      serviceAccountName: {{ include "otelDeployment.serviceAccountName" . }}
+      securityContext:
+        {{- toYaml .Values.otelDeployment.podSecurityContext | nindent 8 }}
+      {{- with .Values.otelDeployment.priorityClassName }}
+      priorityClassName: {{ . | quote }}
+      {{- end }}
+      {{- with .Values.otelDeployment.runtimeClassName }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
+      {{- with .Values.otelDeployment.schedulerName }}
+      schedulerName: {{ . }}
+      {{- end }}
+      {{- if not (kindIs "invalid" .Values.otelDeployment.terminationGracePeriodSeconds) }}
+      terminationGracePeriodSeconds: {{ .Values.otelDeployment.terminationGracePeriodSeconds }}
+      {{- end }}
+      {{- with .Values.otelDeployment.hostAliases }}
+      hostAliases:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if .Values.otelDeployment.shareProcessNamespace }}
+      shareProcessNamespace: true
+      {{- end }}
+      {{- with .Values.otelDeployment.dnsPolicy }}
+      dnsPolicy: {{ . }}
+      {{- end }}
+      {{- with .Values.otelDeployment.dnsConfig }}
+      dnsConfig:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.otelDeployment.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.otelDeployment.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.otelDeployment.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.otelDeployment.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: otel-deployment-config-vol
+          configMap:
+            name: {{ include "otelDeployment.fullname" . }}
+        {{- if .Values.otelTlsSecrets.enabled }}
+        - name: {{ include "k8s-infra.fullname" . }}-deployment-secrets-vol
+          secret:
+            secretName: {{ include "k8s-infra.tlsSecretName" . }}
+            items:
+              {{- if or .Values.otelTlsSecrets.existingSecretName (and .Values.otelTlsSecrets.certificate .Values.otelTlsSecrets.key) }}
+              - key: cert.pem
+                path: cert.pem
+              - key: key.pem
+                path: key.pem
+              {{- end }}
+              {{- if .Values.otelTlsSecrets.ca }}
+              - key: ca.pem
+                path: ca.pem
+              {{- end }}
+        {{- end }}
+        {{- with .Values.otelDeployment.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.otelDeployment.initContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ include "otelDeployment.fullname" . }}
+          image: {{ include "k8s-infra.image" (dict "image" .Values.otelDeployment.image "context" .) }}
+          imagePullPolicy: {{ .Values.otelDeployment.image.pullPolicy }}
+          ports:
+            {{- range $key, $port := .Values.otelDeployment.ports }}
+            {{- if $port.enabled }}
+            - name: {{ $key }}
+              containerPort: {{ $port.containerPort }}
+              protocol: {{ $port.protocol }}
+            {{- end }}
+            {{- end }}
+          {{- with .Values.otelDeployment.command.name }}
+          command:
+            - {{ . | quote }}
+          {{- end }}
+          args:
+            {{- if .Values.otelDeployment.configMap.create }}
+            - "--config=/conf/otel-deployment-config.yaml"
+            {{- end }}
+            {{- range .Values.otelDeployment.command.extraArgs }}
+            - {{ . | quote }}
+            {{- end }}
+          securityContext:
+            {{- toYaml .Values.otelDeployment.securityContext | nindent 12 }}
+          env:
+            {{- include "k8s-infra.otlpEnv" . | nindent 12 }}
+            {{- include "k8s-infra.kubernetesEnv" . | nindent 12 }}
+            - name: K8S_CONTAINER_NAME
+              value: {{ include "otelDeployment.fullname" . }}
+            - name: SIGNOZ_COMPONENT
+              value: {{ include "otelDeployment.name" . }}
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              {{- $attribs := "signoz.component=$(SIGNOZ_COMPONENT),k8s.cluster.name=$(K8S_CLUSTER_NAME)" }}
+              {{- if .Values.presets.resourceDetection.envResourceAttributes }}
+              {{- $attribs = printf "%s,%s" $attribs .Values.presets.resourceDetection.envResourceAttributes }}
+              {{- end }}
+              value: {{ $attribs | quote }}
+            {{- include "k8s-infra.additionalEnv" .Values.otelDeployment.additionalEnvs | nindent 12 }}
+          {{- with .Values.otelDeployment.extraEnvsFrom }}
+          envFrom:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: otel-deployment-config-vol
+              mountPath: /conf
+            {{- if .Values.otelTlsSecrets.enabled }}
+            - name: {{ include "k8s-infra.fullname" . }}-deployment-secrets-vol
+              mountPath: {{ default "/secrets" .Values.otelTlsSecrets.path }}
+            {{- end }}
+            {{- with .Values.otelDeployment.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if .Values.otelDeployment.livenessProbe.enabled }}
+          livenessProbe:
+            {{- with .Values.otelDeployment.livenessProbe }}
+            httpGet:
+              port: {{ .port }}
+              path: {{ .path }}
+            initialDelaySeconds: {{ .initialDelaySeconds }}
+            periodSeconds: {{ .periodSeconds }}
+            timeoutSeconds: {{ .timeoutSeconds }}
+            successThreshold: {{ .successThreshold }}
+            failureThreshold: {{ .failureThreshold }}
+            {{- end }}
+          {{- else if .Values.otelDeployment.customLivenessProbe }}
+          livenessProbe:
+            {{- toYaml .Values.otelDeployment.customLivenessProbe | nindent 12 }}
+          {{- end }}
+          {{- if .Values.otelDeployment.readinessProbe.enabled }}
+          readinessProbe:
+            {{- with .Values.otelDeployment.readinessProbe }}
+            httpGet:
+              port: {{ .port }}
+              path: {{ .path }}
+            initialDelaySeconds: {{ .initialDelaySeconds }}
+            periodSeconds: {{ .periodSeconds }}
+            timeoutSeconds: {{ .timeoutSeconds }}
+            successThreshold: {{ .successThreshold }}
+            failureThreshold: {{ .failureThreshold }}
+            {{- end }}
+          {{- else if .Values.otelDeployment.customReadinessProbe }}
+          readinessProbe:
+            {{- toYaml .Values.otelDeployment.customReadinessProbe | nindent 12 }}
+          {{- end }}
+          {{- with .Values.otelDeployment.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.otelDeployment.lifecycleHooks }}
+          lifecycle:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.otelDeployment.resizePolicy }}
+          resizePolicy:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.otelDeployment.resources | nindent 12 }}
+        {{- with .Values.otelDeployment.extraContainers }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+{{- end }}

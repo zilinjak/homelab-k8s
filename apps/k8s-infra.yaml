@@ -1,0 +1,63 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: k8s-infra
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/zilinjak/homelab-k8s.git"
+    targetRevision: HEAD
+    path: helm/k8s-infra
+    helm:
+      values: |
+        clusterName: homelab
+        otelCollectorEndpoint: signoz-otel-collector.monitoring.svc.cluster.local:4318
+        otelInsecure: true
+
+        presets:
+          logsCollection:
+            enabled: true
+            blacklist:
+              enabled: true
+              namespaces:
+                - kube-system
+                - longhorn
+          hostMetrics:
+            enabled: true
+            collectionInterval: 60s
+          kubeletMetrics:
+            enabled: true
+            collectionInterval: 60s
+          clusterMetrics:
+            enabled: true
+            collectionInterval: 60s
+          k8sEvents:
+            enabled: true
+
+        otelAgent:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+
+        otelDeployment:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

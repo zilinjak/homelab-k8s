@@ -20,7 +20,7 @@ I have decided to create a homelab, mainly to improve my skills in k8s and knowl
 - [ ] Secrets solution, possible this - https://utkuozdemir.org/blog/argocd-helm-secrets/
    - See [this](https://docs.k3s.io/cli/secrets-encrypt)
    - We dont want secrets in repo, currently they are there
-- [ ] Cluster metrics + pod logs into SigNoz ( k8s-infra chart )
+- [x] Cluster metrics + pod logs into SigNoz ( k8s-infra chart )
 - [x] HTTPS Certs
 - [x] LongHorn
 - [ ] Documentation App - how does the infra look like
