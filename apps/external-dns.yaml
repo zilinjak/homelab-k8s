@@ -16,13 +16,13 @@ spec:
         logLevel: 'info'
         targetNamespace: 'external-dns'
         domainFilter: 'internal.zilinek.fun'
-        dryRun: false
+        dryRun: true
         cloudflare:
           enabled: true
           domainFilter: 'zilinek.cloud'
           target: '37.143.116.177'
           logLevel: 'info'
-          dryRun: false
+          dryRun: true
           interval: '5m'
           proxied: true
   destination:
