@@ -14,13 +14,13 @@ spec:
         ingress:
           enabled: true
           ingressClassName: nginx
+          annotations:
+            nginx.ingress.kubernetes.io/app-root: /admin/
           hosts:
           - pihole.internal.zilinek.fun
         serviceWeb:
           type: ClusterIP
         adminPassword: "admin"
-        serviceDns:
-          type: LoadBalancer
         podDnsConfig:
           nameservers:
             - 8.8.8.8
