@@ -13,6 +13,11 @@ spec:
       values: |
         controller:
           logLevel: debug
+        speaker:
+          frr:
+            enabled: false
+        frrk8s:
+          enabled: false
 
   destination:
     server: 'https://kubernetes.default.svc'
