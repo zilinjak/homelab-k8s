@@ -1,0 +1,15 @@
+dependencies:
+- name: altinity-clickhouse-operator
+  repository: https://helm.altinity.com
+  version: 0.27.4
+- name: zookeeper
+  repository: file://../zookeeper
+  version: 0.0.2
+- name: signoz-otel-gateway
+  repository: https://charts.signoz.io
+  version: 0.0.4
+- name: redpanda
+  repository: https://charts.signoz.io
+  version: 5.10.2
+digest: sha256:d529252359a474340d965b9f427e38dac2b2b607d70ee14ed0f11e4f5f9057b1
+generated: "2026-11-23T02:58:00.520502+05:30"

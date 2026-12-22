@@ -1,0 +1,15 @@
+apiVersion: v2
+appVersion: v25.1.2
+description: Redpanda is the real-time engine for modern apps. (vendored from redpanda-data/helm-charts
+  redpanda-5.10.2)
+icon: https://signoz.io/img/SigNozLogo-orange.svg
+kubeVersion: '>= 1.25.0-0'
+maintainers:
+- email: hello@signoz.io
+  name: SigNoz
+  url: https://signoz.io
+name: redpanda
+sources:
+- https://github.com/redpanda-data/redpanda-operator/tree/main/charts/redpanda
+type: application
+version: 5.10.2

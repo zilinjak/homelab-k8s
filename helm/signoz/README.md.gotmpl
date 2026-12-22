@@ -1,0 +1,308 @@
+
+# SigNoz
+
+{{ template "chart.badgesSection" . }}
+
+SigNoz is an open-source observability platform native to OpenTelemetry with logs, traces and metrics in a single application. An open-source alternative to DataDog, NewRelic, etc. 🔥 🖥. 👉 Open source Application Performance Monitoring (APM) & Observability tool
+
+### TL;DR;
+
+```sh
+helm repo add signoz https://charts.signoz.io
+helm install -n platform --create-namespace "my-release" signoz/signoz
+```
+
+### Introduction
+
+This chart bootstraps [SigNoz](https://signoz.io) cluster deployment on a
+Kubernetes cluster using [Helm](https://helm.sh) package manager.
+
+### Prerequisites
+
+- Kubernetes 1.25+
+- Helm 3.0+
+
+### Installing the Chart
+
+1. Add the `charts.signoz.io` repo, if you haven't already:
+
+   ```bash
+   helm repo add signoz https://charts.signoz.io
+   ```
+
+2. Update the repo:
+
+   ```bash
+   helm repo update signoz
+   ```
+
+3. Install the chart with the release name `my-release`:
+
+   ```bash
+   helm upgrade --install my-release signoz/signoz \
+     --namespace platform \
+     --create-namespace
+   ```
+
+4. Check that the pods are running:
+
+   ```bash
+   kubectl get pods -n platform
+   ```
+
+These commands deploy SigNoz in the default configuration. The [Configuration](#configuration) section lists the parameters you can set.
+
+### Uninstalling the chart
+
+To uninstall the chart, delete the release. `helm uninstall` first deletes the ClickHouse resources the chart created, the ClickHouseInstallation and the ClickHouseKeeperInstallation, through the chart's uninstall hook (`hooks.uninstall`), and then removes the release. The hook's objects are created in `clickhouse.namespace`, where the ClickHouse resources are.
+
+The hook deletes both ClickHouse resources whatever annotations they carry. For `helm.sh/resource-policy: keep` on one of them (`clickhouse.annotations`, `keeper.annotations`) to take effect, also set `hooks.uninstall.enabled: false`.
+
+#### Deleting the release
+
+```bash
+helm uninstall my-release -n platform
+```
+
+The hook waits for ClickHouse to shut down, within Helm's default timeout of 5 minutes. On a large installation, pass a longer one, for example `--timeout 15m`.
+
+#### Without the uninstall hook
+
+With `hooks.uninstall.enabled: false`, `helm uninstall --no-hooks`, or rendered manifests (`helm template`, `kubectl apply`), the hook does not run: delete the ClickHouse resources before the release. The steps follow Altinity's [Uninstalling the Operator](https://docs.altinity.com/altinitykubernetesoperator/quickuninstall/).
+
+> [!IMPORTANT]
+> Without the hook, never run `helm uninstall` while the ClickHouse resources exist. `helm uninstall` removes the ClickHouse operator, and only the operator can finish deleting them.
+
+1. With `keeper.enabled: true`, delete the ClickHouseKeeperInstallation (`chk`):
+
+   ```bash
+   kubectl delete chk my-release-keeper -n platform
+   ```
+
+2. Delete the ClickHouseInstallation (`chi`). This takes a few minutes:
+
+   ```bash
+   kubectl delete chi my-release-clickhouse -n platform
+   ```
+
+With `clickhouse.namespace` set, use that namespace in both commands. Then delete the release.
+
+#### Deleting the PVCs
+
+The PersistentVolumeClaims (PVCs) stay after the uninstall. The bundled Postgres database returns when you install the release again with the same name and namespace.
+
+```bash
+kubectl get pvc -n platform
+kubectl delete pvc -n platform --selector app.kubernetes.io/instance=my-release
+```
+
+**Deleting the PVCs destroys the data stored on them.**
+
+#### Deleting the CRDs
+
+The four CustomResourceDefinitions (CRDs) of the ClickHouse operator stay after the uninstall. They are cluster-wide: delete them only when no other release in the cluster uses the ClickHouse operator.
+
+```bash
+kubectl get crds | grep clickhouse
+kubectl delete crd clickhouseinstallations.clickhouse.altinity.com
+kubectl delete crd clickhouseinstallationtemplates.clickhouse.altinity.com
+kubectl delete crd clickhousekeeperinstallations.clickhouse-keeper.altinity.com
+kubectl delete crd clickhouseoperatorconfigurations.clickhouse.altinity.com
+```
+
+#### Deleting the namespace
+
+Delete the namespace after the ClickHouse resources are gone. A Namespace created through `clickhouse.namespace` also stays after the uninstall: delete it the same way.
+
+```bash
+kubectl delete ns platform
+```
+
+#### If `helm uninstall` ran first without the hook
+
+- The ClickHouse resources stay on their finalizers, and their pods keep running.
+- A namespace deleted in this state stays `Terminating`.
+
+Clear the finalizers. Kubernetes then removes the resources and their pods:
+
+```bash
+kubectl -n platform patch chi my-release-clickhouse --type=merge -p '{"metadata":{"finalizers":null}}'
+kubectl -n platform patch chk my-release-keeper --type=merge -p '{"metadata":{"finalizers":null}}'   # with keeper.enabled: true
+```
+
+> [!WARNING]
+> ### Breaking Changes
+> #### Version 1.0.0
+> The upgrade notes are in [`UPGRADING.md`](https://github.com/SigNoz/charts/blob/main/charts/signoz/UPGRADING.md), and the steps are in the [upgrade guide](https://signoz.io/docs/operate/migration/upgrade-0-152/).
+>
+> #### Version 0.131.0
+> ClickHouse has been upgraded from `25.5.6` to `25.12.5`. This is a significant ClickHouse version jump, so review the upgrade guide before upgrading to avoid issues with your existing data.
+>
+> See the [upgrade guide](https://signoz.io/docs/operate/migration/upgrade-0-131) for details.
+>
+> #### Version 0.116.1
+> Support for legacy environment variable by using following values has been removed from the chart templates and users must migrate any custom templates or values that relied on the legacy env behavior:
+> - `signoz.configVars` has been remove
+> - `signoz.smtpVars` has been removed
+> - `signoz.additionalEnvs` has been removed
+>
+> #### Version 0.113.0
+> `schemaMigrator` has been deprecated and replaced by `telemetryStoreMigrator`. 
+>
+> Store migrations are now handled by a single Job using the built-in `migrate` command in `signoz-otel-collector`. 
+> If you had any overrides in `schemaMigrator`, move them to `telemetryStoreMigrator`. See the [upgrade guide](https://signoz.io/docs/operate/migration/upgrade-0.113) for details.
+>
+> The following `initContainers` have been removed as they are no longer required:
+> - `signoz.initContainers.init`
+> - `signoz.initContainers.migration`
+> - `otelCollector.initContainers.init`
+>
+> Otel-collector no longer depends on the migrator Job existing. Readiness is now determined by a ClickHouse-based check (`migrate sync check`). If you had any of these overrides, remove them from your values.
+>
+> **Helm value reference (v0.113.0)**  
+>
+> Use the table below when migrating your `values.yaml`.
+>  - Keys marked **Replaced** should be moved to the new path.
+>  - Keys marked **Deprecated** have no replacement, so remove them from your overrides.
+>
+> | Key | Status | Replacement |
+> | --- | --- | --- |
+> | `signoz.initContainers.init` | Deprecated | None |
+> | `signoz.initContainers.migration` | Deprecated | None |
+> | `otelCollector.initContainers.init` | Deprecated | None |
+> | `schemaMigrator.enabled` | Replaced | `telemetryStoreMigrator.enabled` |
+> | `schemaMigrator.name` | Replaced | `telemetryStoreMigrator.name` |
+> | `schemaMigrator.annotations` | Replaced | `telemetryStoreMigrator.annotations` |
+> | `schemaMigrator.upgradeHelmHooks` | Replaced | `telemetryStoreMigrator.upgradeHelmHooks` |
+> | `schemaMigrator.enableReplication` | Replaced | `telemetryStoreMigrator.enableReplication` |
+> | `schemaMigrator.nodeSelector` | Replaced | `telemetryStoreMigrator.nodeSelector` |
+> | `schemaMigrator.tolerations` | Replaced | `telemetryStoreMigrator.tolerations` |
+> | `schemaMigrator.affinity` | Replaced | `telemetryStoreMigrator.affinity` |
+> | `schemaMigrator.topologySpreadConstraints` | Replaced | `telemetryStoreMigrator.topologySpreadConstraints` |
+> | `schemaMigrator.resources` | Replaced | `telemetryStoreMigrator.resources` |
+> | `schemaMigrator.serviceAccount` | Replaced | `telemetryStoreMigrator.serviceAccount` |
+> | `schemaMigrator.image` | Deprecated | None (uses otel-collector image) |
+> | `schemaMigrator.args` | Deprecated | None |
+> | `schemaMigrator.initContainers` | Deprecated | None |
+> | `schemaMigrator.role` | Deprecated | None |
+>
+> #### Version 0.89.0
+> After August 28, 2025, Bitnami will require paid subscriptions for their image updates. SigNoz utilises Bitnami container images and Helm charts for Zookeeper.
+> 
+> To ensure continued stability, we have migrated the Zookeeper Images and Charts to our own repositories.
+> 
+> You must upgrade to SigNoz `v0.89.0` to avoid any service interruption.
+> More details are available in [Issue #731](https://github.com/SigNoz/charts/issues/731)
+> #### Version 0.88.0
+> **Configuration Migration Required:**
+> - `signoz.configVars` has been deprecated
+> - `signoz.smtpVars` has been deprecated
+> - `signoz.additionalEnvs` has been deprecated
+> These configuration options must now be specified under `signoz.env` instead.
+>
+> Refer to the official [documentation](https://github.com/SigNoz/signoz/blob/main/conf/example.yaml) for a complete list of env variables.
+> <br/> Note on Variable Naming: Environment variables are derived from the YAML configuration.
+> <br/> For example, a key `address` for `smtp` under the `emailing` section becomes `signoz_emailing_smtp_address`.
+>
+> **Before:**
+> ```yaml
+> signoz:
+>  configVars:
+>    storage: clickhouse
+>  smtpVars:
+>    existingSecret:
+>      name: my-secret-name
+>      hostKey: my-smtp-host-key
+>      portKey: my-smtp-port-key
+> ```
+>
+> **After:**
+> ```yaml
+> signoz:
+>  env:
+>    storage: clickhouse
+>    signoz_emailing_smtp_address:
+>      valueFrom:
+>        secretKeyRef:
+>          name: my-secret-name
+>          key: my-smtp-address-key
+> ```
+
+### ClickHouse operator
+
+The ClickHouse operator comes from Altinity's `altinity-clickhouse-operator` chart, installed as a dependency of this chart.
+Its values live under `altinity-clickhouse-operator.*`, in Altinity's own format, and are not listed in the tables below.
+See [Altinity's chart](https://github.com/Altinity/clickhouse-operator/tree/master/deploy/helm/clickhouse-operator) for the full list.
+
+
+{{ define "chart.valueDefaultColumnRender" }}
+{{- $defaultValue := (default .Default .AutoDefault) -}}
+{{- if (and (hasPrefix "" $defaultValue) (hasSuffix "" $defaultValue) ) -}}
+{{- $defaultValue = (toYaml (fromJson (trimAll "`" $defaultValue) ) ) -}}
+{{- end -}}
+<pre lang="yaml">{{ $defaultValue }}</pre>
+{{ end }}
+
+{{ define "chart.valuesTableHtml" }}
+
+{{/* Handle explicitly defined sections */}}
+{{- range .Sections.Sections }}
+<h3>{{- .SectionName }}</h3>
+<table>
+    <thead>
+        <th>Key</th>
+        <th>Type</th>
+        <th>Default</th>
+        <th>Description</th>
+    </thead>
+    <tbody>
+    {{- range .SectionItems }}
+        <tr>
+            <td id="{{ .Key | replace "." "--" }}"><a href="./values.yaml#L{{ .LineNumber }}">{{ .Key }}</a></td>
+            <td>{{.Type}}</td>
+            <td>
+                <div style="max-width: 300px;">{{ template "chart.valueDefaultColumnRender" . }}</div>
+            </td>
+            <td>{{ if .Description }}{{ .Description }}{{ else }}{{ .AutoDescription }}{{ end }}</td>
+        </tr>
+    {{- end }}
+    </tbody>
+</table>
+{{- end }}
+
+{{/* Handle the default section for any un-annotated values */}}
+{{ if .Sections.DefaultSection.SectionItems }}
+<h3>{{- .Sections.DefaultSection.SectionName }}</h3>
+<table>
+	<thead>
+		<th>Key</th>
+		<th>Type</th>
+		<th>Default</th>
+		<th>Description</th>
+	</thead>
+	<tbody>
+	{{- range .Sections.DefaultSection.SectionItems }}
+	<tr>
+		<td id="{{ .Key | replace "." "--" }}"><a href="./values.yaml#L{{ .LineNumber }}">{{ .Key }}</a></td>
+		<td>{{ .Type }}</td>
+		<td>
+			<div style="max-width: 200px;">{{ template "chart.valueDefaultColumnRender" . }}</div>
+		</td>
+		<td>{{ if .Description }}{{ .Description }}{{ else }}{{ .AutoDescription }}{{ end }}</td>
+	</tr>
+	{{- end }}
+	</tbody>
+</table>
+{{ end }}
+
+{{ end }}
+
+{{ define "chart.valuesSectionHtml" }}
+{{ if .Sections }}
+{{ template "chart.valuesHeader" . }}
+{{ template "chart.valuesTableHtml" . }}
+{{ end }}
+{{ end }}
+
+{{ template "chart.valuesSectionHtml" . }}
+

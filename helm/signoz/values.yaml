@@ -1,0 +1,3108 @@
+# -- Global override values for the chart.
+# @section -- Global Settings
+global:
+  # -- Global image registry override. Not applied to the `altinity-clickhouse-operator` subchart and `postgresql` images.
+  # @default -- null
+  # @section -- Global Settings
+  imageRegistry: &GLOBAL_IMAGE_REGISTRY null
+  # -- Global image pull secrets, as a list of Secret names. Not applied to the `altinity-clickhouse-operator` subchart.
+  # @section -- Global Settings
+  imagePullSecrets: []
+  # -- StorageClass of the SigNoz, ClickHouse and ZooKeeper PVCs. When set, it overrides their own `persistence.storageClass`.
+  # When neither is set, the PVCs use the cluster's default StorageClass. `-` renders an empty `storageClassName`, which disables dynamic provisioning.
+  # @default -- null
+  # @section -- Global Settings
+  storageClass: null
+  # -- Kubernetes cluster domain.
+  # ClickHouse, its operator and ZooKeeper build their Pods' host names on it, as does the address of a component in another namespace.
+  # @default -- "cluster.local"
+  # @section -- Global Settings
+  clusterDomain: cluster.local
+  # -- Kubernetes cluster name.
+  # The resource detection processor attaches it to telemetry data.
+  # @default -- ""
+  # @section -- Global Settings
+  clusterName: ""
+  # -- Cloud provider and distribution of the Kubernetes cluster.
+  # One of `aws`, `azure`, `gcp`, `gcp/autogke`, `hcloud` or `other`.
+  # The chart reads it only for `clickhouse.installCustomStorageClass`.
+  # @default -- "other"
+  # @section -- Global Settings
+  cloud: other
+# -- Override the chart name.
+# @section -- General Settings
+# @default -- ""
+nameOverride: ""
+# -- Override the full resource name.
+# @section -- General Settings
+# @default -- ""
+fullnameOverride: ""
+# -- Name of the Kubernetes cluster, which the SigNoz collectors attach to telemetry data.
+# @section -- General Settings
+# @default -- ""
+clusterName: ""
+# -- Image pull secrets, as a list of Secret names. Not applied to the `altinity-clickhouse-operator` and `zookeeper` subcharts.
+# @section -- General Settings
+imagePullSecrets: []
+# - "signoz-pull-secret"
+
+# Helm hook Jobs of the chart.
+hooks:
+  # The chart's uninstall hook: a pre-delete Job that deletes the ClickHouse resources, the ClickHouseInstallation
+  # and the ClickHouseKeeperInstallation, while the ClickHouse operator still runs.
+  # Its objects are created in `clickhouse.namespace`, where the ClickHouse resources are.
+  # It renders only when ClickHouse is bundled (`clickhouse.enabled`) and the ClickHouse operator is part of the
+  # release (`altinity-clickhouse-operator.enabled`); otherwise these values have no effect.
+  uninstall:
+    # Helm removes the operator before the installations, and only the operator can finish deleting them.
+    # With rendered manifests (`helm template`, `kubectl apply`), set it to false and delete the installations before the operator.
+    # -- Run a pre-delete hook Job that deletes the ClickHouseInstallation and the ClickHouseKeeperInstallation while the operator still runs, so that `helm uninstall` completes.
+    # @section -- Hooks
+    enabled: true
+    image:
+      # Optionally prefixed with a registry, which `global.imageRegistry` replaces when set.
+      # -- Image repository.
+      # @section -- Hooks
+      repository: registry.k8s.io/kubectl
+      # The same image as `clickhouse.operatorUpgradeHook.image`: keep the two tags in step. The image publishes no `latest` tag.
+      # -- Image tag.
+      # @section -- Hooks
+      tag: v1.36.3
+      # -- Image pull policy.
+      # @section -- Hooks
+      pullPolicy: IfNotPresent
+    # -- Resource requests and limits for the container.
+    # @section -- Hooks
+    resources: {}
+    # -- Node labels for pod assignment.
+    # @section -- Hooks
+    nodeSelector: {}
+    # -- Tolerations for pod assignment.
+    # @section -- Hooks
+    tolerations: []
+    # -- Affinity rules for pod assignment.
+    # @section -- Hooks
+    affinity: {}
+    # -- Topology spread constraints for pod assignment.
+    # Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+    # @section -- Hooks
+    topologySpreadConstraints: []
+    # -- Priority class of the pod.
+    # @section -- Hooks
+    priorityClassName: ""
+    # -- Security context for the pod.
+    # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+    # @section -- Hooks
+    podSecurityContext: {}
+    # -- Security context for the container.
+    # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+    # @section -- Hooks
+    containerSecurityContext: {}
+
+# -- The ClickHouse this chart installs, a ClickHouseInstallation that the operator from `altinity-clickhouse-operator` reconciles.
+# @default -- "See values.yaml"
+# @section -- ClickHouse
+clickhouse:
+  # -- Install ClickHouse, with the operator and ZooKeeper it needs. When false, every component connects to
+  # `externalClickhouse` instead, and `externalClickhouse.host` must be set.
+  # @section -- ClickHouse
+  # @default -- true
+  enabled: true
+  # -- Value of the `app.kubernetes.io/component` label on the ClickHouse objects and Pods.
+  # @section -- ClickHouse
+  name: clickhouse
+  # -- Replaces `clickhouse` in the ClickHouse name `<release>-clickhouse` and in its `app.kubernetes.io/name` label.
+  # @section -- ClickHouse
+  # @default -- ""
+  nameOverride: ""
+  # -- Name of the ClickHouseInstallation and its Service in place of `<release>-clickhouse`, and the prefix of its other objects.
+  # At most 34 characters.
+  # @section -- ClickHouse
+  # @default -- ""
+  fullnameOverride: ""
+  # -- Namespace of the ClickHouseInstallation. Empty means the release namespace. Any other value makes the chart
+  # create that namespace and keep it on uninstall (`helm.sh/resource-policy: keep`), and needs the operator pointed at it.
+  # @raw
+  # For a namespace `clickhouse`, either run the operator there:
+  #
+  #   ```yaml
+  #   altinity-clickhouse-operator:
+  #     namespaceOverride: clickhouse
+  #   ```
+  #
+  # or keep it in the release namespace with the rights to watch that one:
+  #
+  #   ```yaml
+  #   altinity-clickhouse-operator:
+  #     watchNamespaces: [clickhouse]
+  #     rbac:
+  #       namespaceScoped: false
+  #   ```
+  #
+  # @section -- ClickHouse
+  # @default -- ""
+  namespace: ""
+  # -- Image of the ClickHouse container, also run by the histogramQuantile download init container.
+  # @section -- ClickHouse
+  image:
+    # -- Image repository, optionally prefixed with a registry. `global.imageRegistry` replaces that registry when set.
+    # @default -- "clickhouse/clickhouse-server"
+    # @section -- ClickHouse
+    repository: clickhouse/clickhouse-server
+    # -- Image tag. SigNoz is tested against the default.
+    # @default -- "25.12.5"
+    # @section -- ClickHouse
+    tag: 25.12.5
+    # -- Image pull policy.
+    # @default -- "IfNotPresent"
+    # @section -- ClickHouse
+    pullPolicy: IfNotPresent
+  # -- Image pull secrets for the ClickHouse Pod and the operator-upgrade hook Pod.
+  # @section -- ClickHouse
+  imagePullSecrets: []
+  # - "clickhouse-pull-secret"
+
+  # -- Shards and replicas of the ClickHouse cluster (experimental), the operator's cluster `layout` rendered as given:
+  # https://github.com/Altinity/clickhouse-operator/blob/master/docs/custom_resource_explained.md
+  # @section -- ClickHouse
+  layout:
+    shardsCount: 1
+    replicasCount: 1
+  # -- Name of the ClickHouse cluster, which the migrator creates SigNoz's tables on and SigNoz queries.
+  # @section -- ClickHouse
+  # @default -- "cluster"
+  cluster: cluster
+  # -- ClickHouse ServiceAccount configuration.
+  # @section -- ClickHouse
+  serviceAccount:
+    # -- Create a ServiceAccount for the ClickHouse Pod. When false the Pod runs as `name`, or as `default` when `name` is empty.
+    # @default -- true
+    # @section -- ClickHouse
+    create: true
+    # -- Annotations to add to the ServiceAccount.
+    # @default -- {}
+    # @section -- ClickHouse
+    annotations: {}
+    # -- Name of the ServiceAccount to create (empty: the ClickHouse name), or of an existing one to run as when `create` is false.
+    # @default -- null
+    # @section -- ClickHouse
+    name:
+  # -- Labels to add to the ClickHouseInstallation.
+  # @section -- ClickHouse
+  labels: {}
+  # -- Annotations to add to the ClickHouseInstallation.
+  # @section -- ClickHouse
+  # @default -- {}
+  annotations: {}
+  pod:
+    # -- Labels to add to the Pod.
+    # A key named like a selector label (`app.kubernetes.io/name`, `app.kubernetes.io/instance`, `app.kubernetes.io/component`) is ignored.
+    # @section -- ClickHouse
+    labels: {}
+    # -- Annotations to add to the Pod.
+    # The `signoz.io/*` defaults make the SigNoz collectors scrape the metrics endpoint set in `clickhouse.settings`.
+    # @default -- "signoz.io/scrape, signoz.io/port and signoz.io/path for the metrics endpoint"
+    # @section -- ClickHouse
+    annotations:
+      signoz.io/scrape: 'true'
+      signoz.io/port: '9363'
+      signoz.io/path: /metrics
+  # -- ClickHouse Service configuration.
+  # @section -- ClickHouse
+  service:
+    # -- Annotations to add to the Service.
+    # @default -- {}
+    # @section -- ClickHouse
+    annotations: {}
+    # -- Type of the ClickHouse Service. `LoadBalancer` or `NodePort` exposes ClickHouse outside the cluster.
+    # @default -- "ClusterIP"
+    # @section -- ClickHouse
+    type: ClusterIP
+    # -- HTTP port of the ClickHouse Service, which the components connect to.
+    # @default -- 8123
+    # @section -- ClickHouse
+    httpPort: 8123
+    # -- Native TCP port of the ClickHouse Service, which SigNoz, the collector and the migrator connect to.
+    # @default -- 9000
+    # @section -- ClickHouse
+    tcpPort: 9000
+  # -- Database the collector writes metrics to.
+  # @section -- ClickHouse
+  # @default -- "signoz_metrics"
+  database: signoz_metrics
+  # -- Database the collector writes traces to.
+  # @section -- ClickHouse
+  # @default -- "signoz_traces"
+  traceDatabase: signoz_traces
+  # -- Database the collector writes logs to.
+  # @section -- ClickHouse
+  # @default -- "signoz_logs"
+  logDatabase: signoz_logs
+  # -- Database the collector writes meter data to.
+  # @section -- ClickHouse
+  # @default -- "signoz_meter"
+  meterDatabase: signoz_meter
+  # -- ClickHouse user the installation creates and every component connects as.
+  # @section -- ClickHouse
+  # @default -- "admin"
+  user: admin
+  # -- Password of `clickhouse.user`, stored in the Secret `<clickhouse.fullname>-credentials`. Ignored when `clickhouse.existingSecret` is set.
+  # It must not contain `/`, `?` or `#`, and a `%` is read as an escape. A change does not restart the Pods.
+  # @section -- ClickHouse
+  # @default -- "27ff0399-0d3a-4bd8-919d-17c2181e6fb9"
+  password: 27ff0399-0d3a-4bd8-919d-17c2181e6fb9
+  # -- Name of a Secret you created that holds the password of `clickhouse.user`. When set, the chart creates no Secret.
+  # With `clickhouse.namespace` set to another namespace, the Secret must exist there and in the release namespace.
+  # @default -- null
+  # @section -- ClickHouse
+  existingSecret:
+  # -- Key of the password inside `clickhouse.existingSecret`.
+  # @default -- "password"
+  # @section -- ClickHouse
+  existingSecretPasswordKey: password
+  # -- Key of the password's SHA-256 hex inside `clickhouse.existingSecret`.
+  # When empty, the password must not contain `&`, `<` or an `&name;` sequence.
+  # Create the hash with `printf '%s' "$PASSWORD" | sha256sum | cut -d' ' -f1`.
+  # @default -- ""
+  # @section -- ClickHouse
+  existingSecretPasswordSha256Key: ""
+  # -- Passed as `CLICKHOUSE_SECURE` to the Pods that connect to ClickHouse.
+  # @section -- ClickHouse
+  # @default -- false
+  secure: false
+  # -- Passed as `CLICKHOUSE_VERIFY` to the Pods that connect to ClickHouse.
+  # @section -- ClickHouse
+  # @default -- false
+  verify: false
+  # -- Networks `clickhouse.user` may connect from, as addresses or CIDR ranges.
+  # The defaults are the private ranges. Add any other range a client connects from.
+  # @section -- ClickHouse
+  allowedNetworkIps:
+    - "10.0.0.0/8"
+    - "100.64.0.0/10"
+    - "172.16.0.0/12"
+    - "192.0.0.0/24"
+    - "198.18.0.0/15"
+    - "192.168.0.0/16"
+  # -- ZooKeeper that ClickHouse coordinates through instead of the bundled store, ClickHouse Keeper or ZooKeeper, whichever is on.
+  # Set that store's own `enabled` (`keeper.enabled`, `zookeeper.enabled`) to false with it, or the bundled store is still installed.
+  # @raw
+  # One `servers` entry per ZooKeeper node:
+  #
+  #   ```yaml
+  #   servers:
+  #     - host: signoz-signoz-zookeeper
+  #       port: 2181
+  #   ```
+  #
+  # @section -- ClickHouse
+  # @default -- {}
+  externalZookeeper: {}
+  # -- ClickHouse settings profiles, one key per profile and setting. They override `defaultProfiles`.
+  # Settings: https://clickhouse.com/docs/en/operations/settings/settings/
+  # @raw
+  # A 40 GB memory cap on each query run under the default profile:
+  #
+  #   ```yaml
+  #   default/max_memory_usage: 40000000000
+  #   ```
+  #
+  # @section -- ClickHouse
+  # @default -- {}
+  profiles: {}
+  # -- Profile settings SigNoz's queries rely on. `clickhouse.profiles` overrides a single setting.
+  # @section -- ClickHouse
+  # @default -- "See values.yaml"
+  defaultProfiles:
+    default/allow_experimental_window_functions: "1"
+    default/allow_nondeterministic_mutations: "1"
+    default/secondary_indices_enable_bulk_filtering: "0"
+    admin/secondary_indices_enable_bulk_filtering: "0"
+    default/query_plan_max_limit_for_lazy_materialization: "0"
+    admin/query_plan_max_limit_for_lazy_materialization: "0"
+  # -- ClickHouse server settings, keyed by their path in the server config. They override `defaultSettings`. The `prometheus/*`
+  # defaults serve the metrics that `clickhouse.pod.annotations` point at. Settings: https://clickhouse.com/docs/en/operations/server-configuration-parameters/settings
+  # @raw
+  # Debug logging, the `level` setting under `logger`:
+  #
+  #   ```yaml
+  #   logger/level: debug
+  #   ```
+  #
+  # @section -- ClickHouse
+  # @default -- "See values.yaml"
+  settings:
+    # ClickHouse's Prometheus endpoint; uncomment a switch below to set what it exports.
+    prometheus/endpoint: /metrics
+    prometheus/port: 9363
+    # prometheus/metrics: true
+    # prometheus/events: true
+    # prometheus/asynchronous_metrics: true
+  # -- Server settings that load the histogramQuantile function and set the format schema directory.
+  # `clickhouse.settings` overrides a single setting.
+  # @section -- ClickHouse
+  defaultSettings:
+    format_schema_path: /etc/clickhouse-server/config.d/
+    user_scripts_path: /var/lib/clickhouse/user_scripts/
+    user_defined_executable_functions_config: '/etc/clickhouse-server/functions/custom-functions.xml'
+  # -- ClickHouse configuration files, keyed by path. Files under `config.d/` merge into the server config.
+  # @raw
+  # A file that sets the server name clickhouse-client shows in its prompt:
+  #
+  #   ```yaml
+  #   config.d/display_name.xml: |
+  #     <clickhouse>
+  #       <display_name>signoz</display_name>
+  #     </clickhouse>
+  #   ```
+  #
+  # @section -- ClickHouse
+  # @default -- "See values.yaml"
+  files:
+    config.d/formatting.xml: |
+      <clickhouse>
+        <logger>
+          <formatting replace="replace">
+            <type>json</type>
+            <names>
+              <date_time>date_time</date_time>
+              <thread_name>thread_name</thread_name>
+              <thread_id>thread_id</thread_id>
+              <level>level</level>
+              <query_id>query_id</query_id>
+              <logger_name>logger_name</logger_name>
+              <message>message</message>
+              <source_file>source_file</source_file>
+              <source_line>source_line</source_line>
+            </names>
+          </formatting>
+        </logger>
+      </clickhouse>
+    config.d/crash.xml: |
+      <clickhouse>
+        <send_crash_reports replace="replace">
+          <enabled>false</enabled>
+        </send_crash_reports>
+      </clickhouse>
+    config.d/load.xml: |
+      <clickhouse>
+        <async_load_databases replace="replace">false</async_load_databases>
+      </clickhouse>
+    config.d/system_log.xml: |
+      <clickhouse>
+        <text_log>
+          <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+        </text_log>
+        <latency_log>
+          <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+        </latency_log>
+        <error_log>
+          <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+        </error_log>
+        <query_metric_log>
+          <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+        </query_metric_log>
+      </clickhouse>
+  # -- Volume claim templates of the ClickHouse installation, used only when `clickhouse.persistence.enabled` is false.
+  # @section -- ClickHouse
+  templates:
+    # -- Volume claim templates added when `persistence.enabled` is false. Mount each through
+    # `clickhouse.extraVolumeMounts` under the same `name`. Without a mount at `/var/lib/clickhouse` the data is not kept.
+    # @raw
+    # Each entry takes these four fields, here a 50Gi PVC named `data`:
+    #
+    #   ```yaml
+    #   - name: data
+    #     accessModes:
+    #       - ReadWriteOnce
+    #     resources:
+    #       requests:
+    #         storage: 50Gi
+    #     storageClassName: standard
+    #   ```
+    #
+    # An entry may also set `volumeAttributesClassName`, the VolumeAttributesClass of the claim.
+    # @default -- []
+    # @section -- ClickHouse
+    volumeClaimTemplates: []
+  # -- Operator rules that spread the ClickHouse Pods across nodes, rendered as given. Types:
+  # https://github.com/Altinity/clickhouse-operator/blob/1414503921da3ae475eb6f9a296d3475a6993768/docs/chi-examples/99-clickhouseinstallation-max.yaml#L428-L481
+  # @section -- ClickHouse
+  # @default -- []
+  podDistribution: []
+  # - type: ShardAntiAffinity
+  #   topologyKey: kubernetes.io/hostname
+  # - type: ReplicaAntiAffinity
+  #   topologyKey: kubernetes.io/hostname
+  # - type: MaxNumberPerNode
+  #   number: 2
+  #   topologyKey: kubernetes.io/hostname
+
+  # -- S3 or GCS disk added as the `s3` volume of a `tiered` storage policy, where SigNoz's retention settings move older data.
+  # @section -- ClickHouse
+  # @default -- "See values.yaml"
+  coldStorage:
+    # -- Enable cold storage on S3 or Google Cloud Storage (GCS).
+    # @default -- false
+    # @section -- ClickHouse
+    enabled: false
+    # -- Free space to keep on the default disk, in bytes.
+    # @default -- "10485760"
+    # @section -- ClickHouse
+    defaultKeepFreeSpaceBytes: "10485760"
+    # -- Type of cold storage: `s3` or `gcs`.
+    # @default -- "s3"
+    # @section -- ClickHouse
+    type: s3
+    # -- Bucket URL including the path ClickHouse writes under.
+    # @raw
+    # An S3 bucket:
+    #
+    #   ```yaml
+    #   endpoint: https://my-bucket.s3-us-east-1.amazonaws.com/data/
+    #   ```
+    #
+    # or a GCS bucket:
+    #
+    #   ```yaml
+    #   endpoint: https://storage.googleapis.com/my-bucket/data/
+    #   ```
+    #
+    # @default -- "https://<bucket-name>.s3-<region>.amazonaws.com/data/"
+    # @section -- ClickHouse
+    endpoint: https://<bucket-name>.s3-<region>.amazonaws.com/data/
+    # -- Access key ID for S3 or GCS.
+    # ClickHouse uses it for `gcs`, and for `s3` when `role.enabled` is false. Ignored when `coldStorage.existingSecret` is set.
+    # @default -- "<access_key_id>"
+    # @section -- ClickHouse
+    accessKey: <access_key_id>
+    # -- Secret access key for S3 or GCS.
+    # ClickHouse uses it for `gcs`, and for `s3` when `role.enabled` is false. Ignored when `coldStorage.existingSecret` is set.
+    # @default -- "<secret_access_key>"
+    # @section -- ClickHouse
+    secretAccess: <secret_access_key>
+    # -- Name of a Secret you created that holds the access key ID and secret access key, read in place of `accessKey` and `secretAccess`.
+    # The Secret must exist in the ClickHouse namespace: `clickhouse.namespace` when set, else the release namespace.
+    # For `s3`, `role.enabled` takes precedence and the chart does not read the Secret.
+    # @default -- null
+    # @section -- ClickHouse
+    existingSecret:
+    # -- Keys inside `coldStorage.existingSecret` that hold the credentials, named after `coldStorage.accessKey` and `coldStorage.secretAccess`.
+    # @section -- ClickHouse
+    existingSecretKeys:
+      # -- Key of the access key ID inside `coldStorage.existingSecret`.
+      # @default -- "accessKey"
+      # @section -- ClickHouse
+      accessKey: accessKey
+      # -- Key of the secret access key inside `coldStorage.existingSecret`.
+      # @default -- "secretAccess"
+      # @section -- ClickHouse
+      secretAccess: secretAccess
+    # -- Region of the `s3` bucket, such as `us-east-1`. Ignored for `gcs`.
+    # When empty, the chart sets no region on the disk.
+    # @default -- ""
+    # @section -- ClickHouse
+    region: ""
+    # -- AWS IAM role that gives ClickHouse access to the `s3` bucket in place of `accessKey` and `secretAccess`,
+    # through IAM Roles for Service Accounts (IRSA) or EKS Pod Identity.
+    # @section -- ClickHouse
+    role:
+      # -- Take the `s3` credentials from the ClickHouse Pod's environment (`use_environment_credentials`) instead of `accessKey` and `secretAccess`.
+      # IRSA also needs the role ARN in `role.annotations`. EKS Pod Identity needs no annotation.
+      # @default -- false
+      # @section -- ClickHouse
+      enabled: false
+      # -- Annotations to add to the ClickHouse ServiceAccount when `coldStorage.enabled` and `role.enabled` are both true.
+      # Leave empty for EKS Pod Identity. For IRSA, set the role ARN:
+      # @raw
+      #
+      #   ```yaml
+      #   annotations:
+      #     eks.amazonaws.com/role-arn: arn:aws:iam::111122223333:role/clickhouse-cold-storage
+      #   ```
+      #
+      # @default -- {}
+      # @section -- ClickHouse
+      annotations: {}
+  # -- Sidecar collector in the ClickHouse Pod that sends `system.query_log` entries as logs to an OTLP receiver on the node's port 4317,
+  # such as the k8s-infra agent.
+  # @default -- "See values.yaml"
+  # @section -- ClickHouse
+  logs:
+    system:
+      # -- Collect ClickHouse system table entries as logs.
+      # @section -- ClickHouse
+      enabled: false
+      image:
+        # -- Image repository, optionally prefixed with a registry. `global.imageRegistry` replaces that registry when set.
+        # @default -- "signoz/signoz-otel-collector"
+        # @section -- ClickHouse
+        repository: signoz/signoz-otel-collector
+        # -- Tag of the system logs sidecar image.
+        # @default -- "v0.144.15"
+        # @section -- ClickHouse
+        tag: v0.144.15
+        # -- Pull policy of the system logs sidecar image.
+        # @default -- "IfNotPresent"
+        # @section -- ClickHouse
+        pullPolicy: IfNotPresent
+      # -- Resource requests and limits for the container.
+      # @default -- {}
+      # @section -- ClickHouse
+      resources: {}
+      # -- Extra environment variables for the container. An entry named like one the chart sets replaces it.
+      # @section -- ClickHouse
+      env: []
+      # -- Sources of extra environment variables for the container.
+      # @section -- ClickHouse
+      envFrom: []
+      # -- Extra volume mounts for the container. Their volumes come from `clickhouse.extraVolumes`.
+      # @section -- ClickHouse
+      extraVolumeMounts: []
+      # -- Configuration of the sidecar collector, rendered as given into its config file.
+      # @section -- ClickHouse
+      # @default -- "See values.yaml"
+      config:
+        receivers:
+          clickhousesystemtablesreceiver:
+            dsn: tcp://localhost:9000
+            query_log_scrape_config:
+              scrape_interval_seconds: 30
+              min_scrape_delay_seconds: 10
+        processors:
+          batch:
+            send_batch_max_size: 25000
+            send_batch_size: 20000
+            timeout: 1s
+          resourcedetection:
+            detectors:
+              - env
+        extensions:
+          health_check:
+            endpoint: 0.0.0.0:13133
+        exporters:
+          otlp:
+            endpoint: ${env:K8S_HOST_IP}:4317
+            tls:
+              insecure: true
+              insecure_skip_verify: true
+            retry_on_failure:
+              enabled: true
+              initial_interval: 2s
+              max_interval: 5s
+              max_elapsed_time: 15s
+            sending_queue:
+              enabled: false
+        service:
+          telemetry:
+            logs:
+              encoding: json
+          extensions:
+            - health_check
+          pipelines:
+            logs:
+              receivers:
+                - clickhousesystemtablesreceiver
+              processors:
+                - resourcedetection
+                - batch
+              exporters:
+                - otlp
+  # -- Create an expandable StorageClass: `gp2-resizable` when `global.cloud` starts with `aws`, `gce-resizable`
+  # when it starts with `gcp`. No volume uses it until `clickhouse.persistence.storageClass` names it.
+  # Deprecated; see https://github.com/SigNoz/charts/issues/641. Both classes carry `helm.sh/resource-policy: keep`,
+  # so Helm leaves them in the cluster when the release is uninstalled.
+  # @section -- ClickHouse
+  # @default -- false
+  installCustomStorageClass: false
+  # -- Pre-upgrade hook Job that deletes the operator Deployment an older chart created.
+  # When disabled, delete that Deployment before upgrading: `kubectl delete deployment <release>-clickhouse-operator -n <namespace>`.
+  # @default -- "See values.yaml"
+  # @section -- ClickHouse
+  operatorUpgradeHook:
+    # -- Run the hook on `helm upgrade`.
+    # @section -- ClickHouse
+    enabled: true
+    image:
+      # -- Image repository, optionally prefixed with a registry. `global.imageRegistry` replaces that registry when set.
+      # @section -- ClickHouse
+      repository: registry.k8s.io/kubectl
+      # -- Tag of the kubectl image. The image publishes no `latest` tag.
+      # @section -- ClickHouse
+      tag: v1.36.3
+      # -- Pull policy of the kubectl image.
+      # @section -- ClickHouse
+      pullPolicy: IfNotPresent
+    # -- Retries before the Job, and with it the upgrade, is marked failed.
+    # @section -- ClickHouse
+    backoffLimit: 3
+    # -- Resources of the hook container.
+    # @section -- ClickHouse
+    resources: {}
+    # -- Node labels for Pod assignment.
+    # @section -- ClickHouse
+    nodeSelector: {}
+    # -- Tolerations for Pod assignment.
+    # @section -- ClickHouse
+    tolerations: []
+    # -- Affinity rules for Pod assignment.
+    # @section -- ClickHouse
+    affinity: {}
+    # -- Topology spread constraints for Pod assignment.
+    # Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+    # @section -- ClickHouse
+    topologySpreadConstraints: []
+    # -- PriorityClass of the Pod.
+    # @section -- ClickHouse
+    priorityClassName: ""
+    # -- Security context for the Pod.
+    # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+    # @section -- ClickHouse
+    podSecurityContext: {}
+    # -- Security context for the container.
+    # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+    # @section -- ClickHouse
+    containerSecurityContext: {}
+  udf:
+    # -- Download the histogramQuantile binary from GitHub in an init container. SigNoz's histogram percentile queries call it.
+    # When false, supply the binary through `clickhouse.extraInitContainers`.
+    # @default -- true
+    # @section -- ClickHouse
+    enabled: true
+    # -- Command of the histogramQuantile download init container.
+    # @default -- "See values.yaml"
+    # @section -- ClickHouse
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        version="v0.0.1"
+        node_os=$(uname -s | tr '[:upper:]' '[:lower:]')
+        node_arch=$(uname -m | sed s/aarch64/arm64/ | sed s/x86_64/amd64/)
+        echo "Fetching histogram-binary for ${node_os}/${node_arch}"
+        cd /tmp
+        wget -O histogram-quantile.tar.gz "https://github.com/SigNoz/signoz/releases/download/histogram-quantile%2F${version}/histogram-quantile_${node_os}_${node_arch}.tar.gz"
+        tar -xzf histogram-quantile.tar.gz
+        chmod +x histogram-quantile
+        mv histogram-quantile /var/lib/clickhouse/user_scripts/histogramQuantile
+        echo "histogram-quantile installed successfully"
+    # -- Extra environment variables for the container.
+    # @raw
+    # A proxy for the download, and a credential from a Secret for a mirror that `command` fetches from:
+    #
+    #   ```yaml
+    #   - name: https_proxy
+    #     value: http://proxy.example.com:3128
+    #   - name: MIRROR_TOKEN
+    #     valueFrom:
+    #       secretKeyRef:
+    #         name: mirror-credentials
+    #         key: token
+    #   ```
+    #
+    # @default -- []
+    # @section -- ClickHouse
+    env: []
+    # -- Sources of extra environment variables for the container.
+    # @default -- []
+    # @section -- ClickHouse
+    envFrom: []
+    # -- Resource requests and limits for the container.
+    # @default -- {}
+    # @section -- ClickHouse
+    resources: {}
+    # -- Extra volume mounts for the container. Their volumes come from `clickhouse.extraVolumes`.
+    # @section -- ClickHouse
+    extraVolumeMounts: []
+  # -- Extra init containers for the Pod, run after the histogramQuantile download.
+  # The user scripts volume is `shared-binary-volume`, mounted at `/var/lib/clickhouse/user_scripts`.
+  # @default -- []
+  # @section -- ClickHouse
+  extraInitContainers: []
+  # -- Extra containers for the Pod.
+  # @section -- ClickHouse
+  extraContainers: []
+  # -- Startup probe for the container. `null` renders none.
+  # A handler other than `httpGet` must also set `httpGet: null`.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @raw
+  # A TCP check on the native port in place of the HTTP one:
+  #
+  #   ```yaml
+  #   httpGet: null
+  #   tcpSocket:
+  #     port: 9000
+  #   ```
+  #
+  # @default -- "See values.yaml"
+  # @section -- ClickHouse
+  startupProbe:
+    httpGet:
+      port: http
+      path: /ping
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 30
+    successThreshold: 1
+  # -- Liveness probe for the container. `null` renders none.
+  # A handler other than `httpGet` must also set `httpGet: null`.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @raw
+  # A TCP check on the native port in place of the HTTP one:
+  #
+  #   ```yaml
+  #   httpGet: null
+  #   tcpSocket:
+  #     port: 9000
+  #   ```
+  #
+  # @default -- "See values.yaml"
+  # @section -- ClickHouse
+  livenessProbe:
+    httpGet:
+      port: http
+      path: /ping
+    initialDelaySeconds: 60
+    periodSeconds: 3
+    timeoutSeconds: 1
+    failureThreshold: 10
+    successThreshold: 1
+  # -- Readiness probe for the container. `null` renders none.
+  # A handler other than `httpGet` must also set `httpGet: null`.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @raw
+  # A TCP check on the native port in place of the HTTP one:
+  #
+  #   ```yaml
+  #   httpGet: null
+  #   tcpSocket:
+  #     port: 9000
+  #   ```
+  #
+  # @default -- "See values.yaml"
+  # @section -- ClickHouse
+  readinessProbe:
+    httpGet:
+      port: http
+      path: /ping
+    initialDelaySeconds: 10
+    periodSeconds: 3
+    timeoutSeconds: 1
+    failureThreshold: 3
+    successThreshold: 1
+  # -- Resource requests and limits for the container.
+  # @section -- ClickHouse
+  resources:
+    requests:
+      cpu: 100m
+      memory: 200Mi
+  #   limits:
+  #     cpu: 2000m
+  #     memory: 4Gi
+
+  # -- Security context for the Pod. `null` renders none, and `{}` keeps the defaults.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @section -- ClickHouse
+  podSecurityContext:
+    runAsUser: 101
+    runAsGroup: 101
+    fsGroup: 101
+    fsGroupChangePolicy: OnRootMismatch
+  # -- Security context for every container of the ClickHouse Pod.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @raw
+  # The restricted profile ClickHouse runs under:
+  #
+  #   ```yaml
+  #   allowPrivilegeEscalation: false
+  #   capabilities:
+  #     drop: [ALL]
+  #   runAsNonRoot: true
+  #   seccompProfile:
+  #     type: RuntimeDefault
+  #   ```
+  #
+  # @section -- ClickHouse
+  # @default -- {}
+  containerSecurityContext: {}
+  # -- PriorityClass of the Pod.
+  # @section -- ClickHouse
+  priorityClassName: ""
+  # -- Node labels for Pod assignment.
+  # @section -- ClickHouse
+  # @default -- {}
+  nodeSelector: {}
+  # -- Tolerations for Pod assignment.
+  # @section -- ClickHouse
+  # @default -- []
+  tolerations: []
+  # -- Affinity rules for Pod assignment.
+  # @section -- ClickHouse
+  # @default -- {}
+  affinity: {}
+  # -- Topology spread constraints for Pod assignment.
+  # Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+  # @section -- ClickHouse
+  topologySpreadConstraints: []
+  # -- ClickHouse persistence configuration.
+  # @section -- ClickHouse
+  persistence:
+    # -- Keep ClickHouse data on a PersistentVolumeClaim. When false, the data lives in an `emptyDir` and is lost
+    # with the Pod, unless `clickhouse.templates.volumeClaimTemplates` provides volumes.
+    # @default -- true
+    # @section -- ClickHouse
+    enabled: true
+    # -- Name of a PersistentVolumeClaim you created for the ClickHouse data, used instead of a PVC from the template.
+    # @default -- ""
+    # @section -- ClickHouse
+    existingClaim: ""
+    # -- StorageClass of the ClickHouse data PVC. `-` disables dynamic provisioning, null uses the cluster default,
+    # and `global.storageClass` overrides it.
+    # @default -- null
+    # @section -- ClickHouse
+    storageClass: null
+    # Needs a cluster with VolumeAttributesClass support and a CSI driver that supports it. Once set, it cannot be
+    # unset: the ClickHouse Operator only assigns the class, and Kubernetes does not allow clearing it.
+    # -- VolumeAttributesClass of the claim.
+    # Ref: https://kubernetes.io/docs/concepts/storage/volume-attributes-classes/
+    # @default -- "no VolumeAttributesClass"
+    # @section -- ClickHouse
+    volumeAttributesClassName: null
+    # -- Access modes of the PVC.
+    # Ref: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes
+    # @default -- ["ReadWriteOnce"]
+    # @section -- ClickHouse
+    accessModes:
+      - ReadWriteOnce
+    # -- Size of the PVC.
+    # @default -- "20Gi"
+    # @section -- ClickHouse
+    size: 20Gi
+  # -- Extra volumes for the Pod.
+  # @section -- ClickHouse
+  extraVolumes: []
+  # -- Extra volume mounts for the container.
+  # @section -- ClickHouse
+  extraVolumeMounts: []
+  # -- Extra environment variables for the container. Names starting with `CONFIGURATION_` belong to the operator.
+  # @section -- ClickHouse
+  env: []
+  # -- Sources of extra environment variables for the container.
+  # @section -- ClickHouse
+  envFrom: []
+# ClickHouse Keeper, the default coordination store of the ClickHouse installation, rendered as a ClickHouseKeeperInstallation when `clickhouse.enabled` and `keeper.enabled` are both true.
+keeper:
+  # Set it to false when `clickhouse.externalZookeeper.servers` is used: as with `zookeeper.enabled`, the bundled store stays installed unless its `enabled` is false.
+  # On an existing install's first upgrade to this chart, either set this to false or apply the Keeper CRD first; see https://signoz.io/docs/operate/migration/upgrade-0-152/
+  # -- Install Keeper.
+  # @section -- ClickHouse Keeper
+  enabled: true
+  # -- Name of the ClickHouse Keeper component, the `app.kubernetes.io/name` label of its objects. `keeper.nameOverride` takes precedence.
+  # @section -- ClickHouse Keeper
+  name: keeper
+  # -- Override the chart name.
+  # @section -- ClickHouse Keeper
+  nameOverride: ""
+  # -- Override the full resource name, the name of the ClickHouseKeeperInstallation.
+  # With the default name, the release name can have at most 27 characters.
+  # @section -- ClickHouse Keeper
+  fullnameOverride: ""
+  image:
+    # -- Image repository, optionally prefixed with a registry. `global.imageRegistry` replaces that registry when set.
+    # @section -- ClickHouse Keeper
+    repository: clickhouse/clickhouse-keeper
+    # -- Image tag. It does not follow `clickhouse.image.tag`.
+    # A Keeper restart drops every ClickHouse session.
+    # @section -- ClickHouse Keeper
+    tag: 25.12.5
+    # -- Image pull policy.
+    # @section -- ClickHouse Keeper
+    pullPolicy: IfNotPresent
+  # -- Image pull secrets for the Keeper Pod.
+  # @section -- ClickHouse Keeper
+  imagePullSecrets: []
+  # -- Number of replicas. Keeper needs a majority of its replicas to work.
+  # @section -- ClickHouse Keeper
+  replicaCount: 1
+  # -- Labels to add to the ClickHouseKeeperInstallation. A key that names a chart label replaces its value.
+  # @section -- ClickHouse Keeper
+  labels: {}
+  # -- Annotations to add to the ClickHouseKeeperInstallation.
+  # @section -- ClickHouse Keeper
+  annotations: {}
+  pod:
+    # -- Labels to add to the Pod.
+    # A key named like a selector label (`app.kubernetes.io/name`, `app.kubernetes.io/instance`, `app.kubernetes.io/component`) is ignored.
+    # @section -- ClickHouse Keeper
+    labels: {}
+    # -- Annotations to add to the Pod. Set a key to `null` to drop a default.
+    # `signoz.io/port` must equal `prometheus/port` in `keeper.settings`.
+    # @default -- "See values.yaml"
+    # @section -- ClickHouse Keeper
+    annotations:
+      signoz.io/scrape: "true"
+      signoz.io/port: "9141"
+      signoz.io/path: /metrics
+  # -- ClickHouse Keeper server settings. Set a key to `null` to drop a default.
+  # `prometheus/port` must equal the `signoz.io/port` annotation in `keeper.pod.annotations`.
+  # @default -- "See values.yaml"
+  # @section -- ClickHouse Keeper
+  settings:
+    logger/level: warning
+    logger/formatting/type: json
+    logger/console: "true"
+    listen_host: 0.0.0.0
+    keeper_server/four_letter_word_white_list: "*"
+    keeper_server/coordination_settings/raft_logs_level: information
+    prometheus/endpoint: /metrics
+    prometheus/port: "9141"
+    prometheus/metrics: "true"
+    prometheus/events: "true"
+    prometheus/asynchronous_metrics: "true"
+  # -- Security context for the Pod. `null` renders none, and `{}` keeps the defaults.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @default -- "See values.yaml"
+  # @section -- ClickHouse Keeper
+  podSecurityContext:
+    fsGroup: 101
+  # -- Security context for the container.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @default -- "no container security context"
+  # @section -- ClickHouse Keeper
+  containerSecurityContext: {}
+  # -- Extra environment variables for the container.
+  # @section -- ClickHouse Keeper
+  env: []
+  # -- Sources of extra environment variables for the container.
+  # @section -- ClickHouse Keeper
+  envFrom: []
+  # -- Extra volumes for the Pod.
+  # @section -- ClickHouse Keeper
+  extraVolumes: []
+  # -- Extra volume mounts for the container.
+  # @section -- ClickHouse Keeper
+  extraVolumeMounts: []
+  # -- Resource requests and limits for the container.
+  # @default -- "See values.yaml"
+  # @section -- ClickHouse Keeper
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+  # -- PriorityClass of the Pod.
+  # @default -- "no PriorityClass"
+  # @section -- ClickHouse Keeper
+  priorityClassName: ""
+  # -- Node labels for Pod assignment.
+  # @section -- ClickHouse Keeper
+  nodeSelector: {}
+  # -- Tolerations for Pod assignment.
+  # @section -- ClickHouse Keeper
+  tolerations: []
+  # -- Affinity rules for Pod assignment.
+  # @section -- ClickHouse Keeper
+  affinity: {}
+  # -- Topology spread constraints for Pod assignment.
+  # Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+  # @section -- ClickHouse Keeper
+  topologySpreadConstraints: []
+  # -- Topologies for distributing the ClickHouse Keeper Pods, in the operator's `podDistribution` format.
+  # @section -- ClickHouse Keeper
+  podDistribution: []
+  # PersistentVolume of each ClickHouse Keeper replica. The PVC is kept when the installation or a replica is removed.
+  persistence:
+    # -- Access modes of the PVC.
+    # Ref: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes
+    # @section -- ClickHouse Keeper
+    accessModes:
+      - ReadWriteOnce
+    # -- Size of the PVC.
+    # @section -- ClickHouse Keeper
+    size: 10Gi
+    # -- StorageClass of the PVC. `-` disables dynamic provisioning, null uses the cluster default, and `global.storageClass` overrides it.
+    # @default -- "the default provisioner"
+    # @section -- ClickHouse Keeper
+    storageClass: null
+# -- Values of the bundled ZooKeeper chart, which ClickHouse coordinates through when `zookeeper.enabled` is true. Its keys follow Bitnami's chart:
+# https://github.com/bitnami/charts/blob/main/bitnami/zookeeper/values.yaml
+# @default -- "See values.yaml"
+# @section -- ZooKeeper
+zookeeper:
+  # -- Install the bundled ZooKeeper. Deprecated: ClickHouse Keeper (`keeper.enabled`) is the default coordination store, and unset now means off.
+  # An existing install that runs ZooKeeper sets this to true for the upgrade together with `keeper.enabled: false`, or after applying the Keeper CRD, and keeps it until it has moved to Keeper; see https://signoz.io/docs/operate/migration/upgrade-0-152/
+  # @default -- false
+  # @section -- ZooKeeper
+  enabled: false
+  # -- Annotations on the metadata of every ZooKeeper object (not on the Pod template).
+  # @section -- ZooKeeper
+  commonAnnotations:
+    signoz.io/deprecated: "true"
+  # -- ZooKeeper image configuration.
+  # @section -- ZooKeeper
+  image:
+    # -- Image registry.
+    # @section -- ZooKeeper
+    registry: *GLOBAL_IMAGE_REGISTRY
+    # -- Image repository.
+    # @section -- ZooKeeper
+    repository: signoz/zookeeper
+    # -- ZooKeeper version; ClickHouse does not work with every ZooKeeper version, so change it only to one ClickHouse supports.
+    # @section -- ZooKeeper
+    tag: 3.7.1
+  # -- Replaces `zookeeper` in the ZooKeeper name `<release>-zookeeper`, by which the ClickHouse installation finds it.
+  # @section -- ZooKeeper
+  nameOverride: ""
+  # -- Name of the ZooKeeper objects in place of `<release>-zookeeper`, by which the ClickHouse installation finds it.
+  # @section -- ZooKeeper
+  fullnameOverride: ""
+  # -- Namespace of ZooKeeper, which must already exist. Empty means the release namespace.
+  # @section -- ZooKeeper
+  namespaceOverride: ""
+  # -- Annotations on the ZooKeeper Pods. The `signoz.io/*` defaults let the SigNoz collectors scrape its metrics on port 9141.
+  # @section -- ZooKeeper
+  podAnnotations:
+    signoz.io/scrape: "true"
+    signoz.io/port: "9141"
+    signoz.io/path: "/metrics"
+  # -- Periodic purge of old ZooKeeper snapshots and transaction logs.
+  # @section -- ZooKeeper
+  autopurge:
+    # -- Hours between purges; 0 disables purging.
+    # @section -- ZooKeeper
+    purgeInterval: 1
+  # -- ZooKeeper Prometheus metrics configuration.
+  # @section -- ZooKeeper
+  metrics:
+    # -- Serve ZooKeeper's Prometheus metrics on port 9141, the port `podAnnotations` point the collectors at.
+    # @section -- ZooKeeper
+    enabled: true
+    service:
+      enabled: true
+      # -- Annotations to add to the metrics Service.
+      # @section -- ZooKeeper
+      annotations: {}
+      # signoz.io/scrape: 'true'
+      # signoz.io/port: '9141'
+      # signoz.io/path: /metrics
+  # -- ZooKeeper log level.
+  # @section -- ZooKeeper
+  logLevel: INFO
+  # -- Bitnami's built-in liveness probe. `customLivenessProbe` replaces it.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @section -- ZooKeeper
+  livenessProbe:
+    enabled: false
+  # -- Bitnami's built-in readiness probe. `customReadinessProbe` replaces it.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @section -- ZooKeeper
+  readinessProbe:
+    enabled: false
+  # -- Liveness probe of the ZooKeeper container: the `ruok` command on its admin server at port 8080.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @section -- ZooKeeper
+  customLivenessProbe:
+    exec:
+      command: ['/bin/bash', '-c', 'curl -s -m 2 http://localhost:8080/commands/ruok | grep ruok']
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    timeoutSeconds: 5
+    successThreshold: 1
+    failureThreshold: 6
+  # -- Readiness probe of the ZooKeeper container: ready once the admin server's `ruok` command reports no error.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @section -- ZooKeeper
+  customReadinessProbe:
+    exec:
+      command: ['/bin/bash', '-c', 'curl -s -m 2 http://localhost:8080/commands/ruok | grep error | grep null']
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    successThreshold: 1
+    failureThreshold: 6
+  # -- ZooKeeper server ID of the first replica. Each further replica takes the next ID.
+  # @section -- ZooKeeper
+  minServerId: 1
+  # -- Number of ZooKeeper replicas, each listed as a coordination node of the ClickHouse installation. Use an odd number to keep a quorum.
+  # @section -- ZooKeeper
+  replicaCount: 1
+  # -- PodDisruptionBudget of the ZooKeeper Pods.
+  # @section -- ZooKeeper
+  pdb:
+    # -- Create a PodDisruptionBudget.
+    # Ref: https://kubernetes.io/docs/tasks/run-application/configure-pdb/
+    # @section -- ZooKeeper
+    create: false
+  # -- Storage of the ZooKeeper data.
+  # @section -- ZooKeeper
+  persistence:
+    # -- Enable persistence with a PersistentVolumeClaim (PVC). When false, the data lives in an `emptyDir`.
+    # @section -- ZooKeeper
+    enabled: true
+    # -- Name of an existing PVC to use, with a single replica only.
+    # @section -- ZooKeeper
+    existingClaim: ""
+    # -- StorageClass of the ZooKeeper data PVC. `-` disables dynamic provisioning, null uses the cluster default, and `global.storageClass` overrides it.
+    # @section -- ZooKeeper
+    storageClass: null
+    # -- Access modes of the PVC.
+    # Ref: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes
+    # @section -- ZooKeeper
+    accessModes:
+      - ReadWriteOnce
+    # -- Size of the PVC.
+    # @section -- ZooKeeper
+    size: 8Gi
+    # -- Annotations to add to the PVC.
+    # @section -- ZooKeeper
+    annotations: {}
+  # -- Resource requests and limits for the container.
+  # @section -- ZooKeeper
+  resources:
+    limits: {}
+    requests:
+      memory: 256Mi
+      cpu: 100m
+# -- Values of Altinity's clickhouse-operator chart, which installs the operator that reconciles the ClickHouseInstallation.
+# Only settings that differ from that chart's defaults are set here. Its keys:
+# https://github.com/Altinity/clickhouse-operator/tree/release-0.27.4/deploy/helm
+# @ignored
+altinity-clickhouse-operator:
+  # `global.imagePullSecrets` and the root `imagePullSecrets` do not reach the
+  # operator Pod or its CRD hook: set `imagePullSecrets` and
+  # `crdHook.imagePullSecrets` here, as lists of `name:` objects.
+  # -- Namespace of the operator. Empty means the release namespace. Altinity's chart does not create it: it must exist before
+  # `helm install`, because the CRD-install hook runs before the chart's own resources (on a fresh install that uses
+  # `clickhouse.namespace` here, create it first and install with `--take-ownership`).
+  namespaceOverride: ""
+  # altinity-clickhouse-operator.enabled -- Install the Altinity clickhouse-operator. Defaults to the value of clickhouse.enabled; set it only to override that (external ClickHouse: leave unset).
+  # enabled: true
+
+  # -- Names the operator's Deployment, ServiceAccount, Secret and metrics Service `<release>-clickhouse-operator`, so an upgrade takes over the
+  # existing objects in place.
+  nameOverride: clickhouse-operator
+  rbac:
+    # -- Grant the operator rights in its own namespace only (Role and RoleBinding). Set false, with `watchNamespaces`, to run ClickHouse in another namespace.
+    namespaceScoped: true
+  # -- Labels on the operator Pod. The component label is what metrics queries and selectors on the operator match.
+  podLabels:
+    app.kubernetes.io/component: operator
+  # -- Annotations on the operator Pod. The SigNoz collectors scrape Pods that carry `signoz.io/scrape`.
+  podAnnotations:
+    signoz.io/port: '8888'
+    signoz.io/scrape: 'true'
+    # Altinity's default annotations, removed so the Pod carries only the SigNoz scrape annotations.
+    prometheus.io/port: null
+    prometheus.io/scrape: null
+    clickhouse-operator-metrics/port: null
+    clickhouse-operator-metrics/scrape: null
+  configs:
+    files:
+      # Only the keys that differ from Altinity's config.yaml, which Helm deep-merges into its defaults; re-check them on a subchart bump.
+      config.yaml:
+        reconcile:
+          statefulSet:
+            update:
+              # Seconds the operator waits for a created or updated StatefulSet to become Ready; Altinity's 300 is too short for large ClickHouse volumes.
+              timeout: 900
+        clickhouse:
+          configuration:
+            network:
+              # Altinity's value with its `cluster.local` taken from `global.clusterDomain` (Altinity's chart templates these files),
+              # so the `default` user's host check matches the ClickHouse Pods on any cluster domain.
+              hostRegexpTemplate: '(chi-{chi}-[^.]+\d+-\d+|clickhouse\-{chi})\.{namespace}\.svc\.{{ include "signoz.clusterDomain" . | replace "." "\\." }}$'
+    configdFiles:
+      # level information + JSON formatting; Altinity's default is debug text.
+      01-clickhouse-02-logger.xml: |
+        <yandex>
+            <logger>
+                <!-- Possible levels: https://github.com/pocoproject/poco/blob/devel/Foundation/include/Poco/Logger.h#L105 -->
+                <level>information</level>
+                <formatting>
+                  <type>json</type>
+                </formatting>
+                <log>/var/log/clickhouse-server/clickhouse-server.log</log>
+                <errorlog>/var/log/clickhouse-server/clickhouse-server.err.log</errorlog>
+                <size>1000M</size>
+                <count>10</count>
+                <!-- Default behavior is autodetection (log to console if not daemon mode and is tty) -->
+                <console>1</console>
+            </logger>
+        </yandex>
+      # query_log with a 30-day TTL; unlike Altinity's file, it leaves query_thread_log in place (file 12).
+      01-clickhouse-03-query_log.xml: |
+        <yandex>
+            <query_log replace="1">
+                <database>system</database>
+                <table>query_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 30 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </query_log>
+        </yandex>
+      # TTL 7 days; Altinity's default is 30.
+      01-clickhouse-05-trace_log.xml: |-
+        <yandex>
+            <trace_log replace="1">
+                <database>system</database>
+                <table>trace_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 7 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </trace_log>
+        </yandex>
+      # Files 06-16 are SigNoz additions with no upstream counterpart.
+      01-clickhouse-06-asynchronous_insert_log.xml: |
+        <yandex>
+            <asynchronous_insert_log replace="1">
+                <database>system</database>
+                <table>asynchronous_insert_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 7 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </asynchronous_insert_log>
+        </yandex>
+      01-clickhouse-07-asynchronous_metric_log.xml: |
+        <yandex>
+            <asynchronous_metric_log replace="1">
+                <database>system</database>
+                <table>asynchronous_metric_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 30 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </asynchronous_metric_log>
+        </yandex>
+      01-clickhouse-08-backup_log.xml: |
+        <yandex>
+            <backup_log replace="1">
+                <database>system</database>
+                <table>backup_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 7 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </backup_log>
+        </yandex>
+      01-clickhouse-09-blob_storage_log.xml: |
+        <yandex>
+            <blob_storage_log replace="1">
+                <database>system</database>
+                <table>blob_storage_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 30 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </blob_storage_log>
+        </yandex>
+      01-clickhouse-10-crash_log.xml: |
+        <yandex>
+            <crash_log replace="1">
+                <database>system</database>
+                <table>crash_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 30 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </crash_log>
+        </yandex>
+      01-clickhouse-11-metric_log.xml: |
+        <yandex>
+            <metric_log replace="1">
+                <database>system</database>
+                <table>metric_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 30 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </metric_log>
+        </yandex>
+      01-clickhouse-12-query_thread_log.xml: |
+        <yandex>
+            <query_thread_log replace="1">
+                <database>system</database>
+                <table>query_thread_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 7 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </query_thread_log>
+        </yandex>
+      01-clickhouse-13-query_views_log.xml: |
+        <yandex>
+            <query_views_log replace="1">
+                <database>system</database>
+                <table>query_views_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 15 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </query_views_log>
+        </yandex>
+      01-clickhouse-14-session_log.xml: |
+        <yandex>
+            <session_log replace="1">
+                <database>system</database>
+                <table>session_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 30 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </session_log>
+        </yandex>
+      01-clickhouse-15-zookeeper_log.xml: |
+        <yandex>
+            <zookeeper_log replace="1">
+                <database>system</database>
+                <table>zookeeper_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 30 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </zookeeper_log>
+        </yandex>
+      01-clickhouse-16-processors_profile_log.xml: |
+        <yandex>
+            <processors_profile_log replace="1">
+                <database>system</database>
+                <table>processors_profile_log</table>
+                <engine>Engine = MergeTree PARTITION BY event_date ORDER BY event_time TTL event_date + interval 7 day</engine>
+                <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+            </processors_profile_log>
+        </yandex>
+    usersdFiles:
+      # Replaces Altinity's default profile without its os_thread_priority, do_not_merge_across_partitions_select_final,
+      # load_balancing and prefer_localhost_replica settings, which would change how SigNoz's queries are routed and merged.
+      02-clickhouse-default-profile.xml: |
+        <yandex>
+          <profiles>
+            <default>
+              <log_queries>1</log_queries>
+              <connect_timeout_with_failover_ms>1000</connect_timeout_with_failover_ms>
+              <distributed_aggregation_memory_efficient>1</distributed_aggregation_memory_efficient>
+              <parallel_view_processing>1</parallel_view_processing>
+            </default>
+          </profiles>
+        </yandex>
+      # SigNoz-only, no upstream counterpart.
+      03-database-ordinary.xml: |
+        <yandex>
+            <profiles>
+                <default>
+                    <default_database_engine>Ordinary</default_database_engine>
+                </default>
+            </profiles>
+        </yandex>
+# -- External ClickHouse configuration. Required when `clickhouse.enabled` is false, and used only then.
+# @section -- External ClickHouse
+externalClickhouse:
+  # -- Host of the external ClickHouse.
+  # @default -- null
+  # @section -- External ClickHouse
+  host:
+  # -- Cluster of the external ClickHouse that the migrator creates SigNoz's tables on and SigNoz queries.
+  # @default -- "cluster"
+  # @section -- External ClickHouse
+  cluster: cluster
+  # -- Database the collector writes metrics to.
+  # @default -- "signoz_metrics"
+  # @section -- External ClickHouse
+  database: signoz_metrics
+  # -- Database the collector writes traces to.
+  # @default -- "signoz_traces"
+  # @section -- External ClickHouse
+  traceDatabase: signoz_traces
+  # -- Database the collector writes logs to.
+  # @default -- "signoz_logs"
+  # @section -- External ClickHouse
+  logDatabase: signoz_logs
+  # -- Database the collector writes meter data to.
+  # @default -- "signoz_meter"
+  # @section -- External ClickHouse
+  meterDatabase: signoz_meter
+  # -- User the components connect as.
+  # @default -- ""
+  # @section -- External ClickHouse
+  user: ""
+  # -- Password of `externalClickhouse.user`, written into the Secret `<clickhouse.fullname>-credentials` that the
+  # components read. Ignored when `externalClickhouse.existingSecret` is set.
+  # @default -- ""
+  # @section -- External ClickHouse
+  password: ""
+  # -- Name of a Secret you created that holds the password of `externalClickhouse.user`. When set, the chart
+  # creates no Secret and the components read this one.
+  # @default -- null
+  # @section -- External ClickHouse
+  existingSecret:
+  # -- Key of the password inside `externalClickhouse.existingSecret`.
+  # @default -- "password"
+  # @section -- External ClickHouse
+  existingSecretPasswordKey: password
+  # -- Connect to an external ClickHouse behind TLS by appending `?secure=true` to the SigNoz and migrator connection strings.
+  # Set `externalClickhouse.tcpPort` to its secure port, usually 9440, and add the same parameters to the exporter connection strings in `otelCollector.config`.
+  # @default -- false
+  # @section -- External ClickHouse
+  secure: false
+  # -- Verify the server's TLS certificate when `externalClickhouse.secure` is true. False appends
+  # `&skip_verify=true` to the SigNoz and migrator connection strings. Add it to the exporter connection strings in `otelCollector.config` yourself.
+  # @default -- false
+  # @section -- External ClickHouse
+  verify: false
+  # -- HTTP port of the external ClickHouse.
+  # @default -- 8123
+  # @section -- External ClickHouse
+  httpPort: 8123
+  # -- Native TCP port of the external ClickHouse.
+  # @default -- 9000
+  # @section -- External ClickHouse
+  tcpPort: 9000
+signoz:
+  # -- Name of the SigNoz component, the `app.kubernetes.io/component` selector label. An upgrade cannot change it.
+  # @section -- SigNoz
+  name: "signoz"
+  # -- Number of replicas. With SQLite, each replica has its own database.
+  # @section -- SigNoz
+  replicaCount: 1
+  image:
+    # -- Image repository, with its registry. `global.imageRegistry` replaces that registry when set.
+    # @section -- SigNoz
+    repository: docker.io/signoz/signoz
+    # -- Image tag. Empty means the chart's `appVersion`.
+    # @section -- SigNoz
+    tag: v0.156.0
+    # -- Image pull policy.
+    # @section -- SigNoz
+    pullPolicy: IfNotPresent
+  # -- Image pull secrets for the SigNoz Pod.
+  # @section -- SigNoz
+  imagePullSecrets: []
+  serviceAccount:
+    # -- Create a ServiceAccount.
+    # @section -- SigNoz
+    create: true
+    # -- Annotations to add to the ServiceAccount.
+    # @section -- SigNoz
+    annotations: {}
+    # -- Name of the ServiceAccount. Empty means the release's full name when `create` is true, and `default` otherwise.
+    # @default -- "the release's full name, or default"
+    # @section -- SigNoz
+    name:
+  service:
+    # -- Annotations to add to the Service.
+    # @section -- SigNoz Networking
+    annotations: {}
+    # -- Labels to add to the Service. A key that matches a chart label replaces it.
+    # @section -- SigNoz Networking
+    labels: {}
+    # -- Kubernetes Service type: `ClusterIP`, `NodePort` or `LoadBalancer`.
+    # @section -- SigNoz Networking
+    type: ClusterIP
+    # -- Service port of the HTTP API and UI. The container port stays 8080.
+    # @section -- SigNoz Networking
+    port: 8080
+    # -- Service port for the internal API. The container port stays 8085.
+    # @section -- SigNoz Networking
+    internalPort: 8085
+    # -- Service port for OpAMP. The container port stays 4320.
+    # @section -- SigNoz Networking
+    opampPort: 4320
+    # -- NodePort for HTTP. Only used when `signoz.service.type` is `NodePort`.
+    # @default -- "chosen by the cluster"
+    # @section -- SigNoz Networking
+    nodePort: null
+    # -- NodePort for the internal API. Only used when `signoz.service.type` is `NodePort`.
+    # @default -- "chosen by the cluster"
+    # @section -- SigNoz Networking
+    internalNodePort: null
+    # -- NodePort for OpAMP. Only used when `signoz.service.type` is `NodePort`.
+    # @default -- "chosen by the cluster"
+    # @section -- SigNoz Networking
+    opampInternalNodePort: null
+  # -- Annotations to add to the StatefulSet.
+  # @default -- "no annotations"
+  # @section -- SigNoz
+  annotations:
+  # -- Labels to add to the StatefulSet. A key that matches a chart label replaces it.
+  # @section -- SigNoz
+  labels: {}
+  # -- Extra arguments for the container, added after the image's own.
+  # @section -- SigNoz
+  extraArgs: []
+  # -- Extra environment variables for the container, as `NAME: value`. A key named like a variable the chart sets replaces it.
+  # A string, number or boolean is the value. A map is the rest of the EnvVar, such as `valueFrom`.
+  # The names follow the SigNoz configuration: `provider` under `telemetry_store` is `signoz_telemetrystore_provider`.
+  # When a key is set in both cases, the lower-case one wins. Set a default to `null` to remove it.
+  # All names: https://github.com/SigNoz/signoz/blob/main/conf/example.yaml
+  # @raw
+  # A plain value and a value from a Secret:
+  #
+  #   ```yaml
+  #   MY_KEY: my-value
+  #   SECRET_KEY:
+  #     valueFrom:
+  #       secretKeyRef:
+  #         name: my-secret
+  #         key: my-key
+  #   ```
+  #
+  # @default -- "the five SigNoz settings in values.yaml"
+  # @section -- SigNoz
+  env:
+    signoz_telemetrystore_provider: clickhouse
+    # ClickHouse URL is set and applied internally. Don't override unless you know what you are doing.
+    # signoz_telemetrystore_clickhouse_dsn: tcp://clickhouse_operator:clickhouse_operator_password@my-release-clickhouse:9000/signoz_traces
+
+    # Enable SMTP for user invitations. For more details see: https://signoz.io/docs/manage/administrator-guide/configuration/smtp-email-invitations/
+    signoz_emailing_enabled: false
+    # To enable/disable the active query tracker.
+    signoz_prometheus_active__query__tracker_enabled: false
+    # signoz alertemanager configuration
+    # For more details see: https://signoz.io/docs/manage/administrator-guide/configuration/alertmanager/
+    signoz_alertmanager_provider: signoz
+    # The URL under which Alertmanager is externally reachable, Used for generating relative and absolute links back to Alertmanager itself.
+    signoz_alertmanager_signoz_external__url: http://localhost:8080
+  # -- Sources of extra environment variables for the container.
+  # A variable of the same name in `signoz.env` or set by the chart takes precedence.
+  # @section -- SigNoz
+  envFrom: []
+  # -- Security context for the Pod.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @section -- SigNoz
+  podSecurityContext: {}
+  pod:
+    # -- Annotations to add to the Pod. Set a key to `null` to drop a default.
+    # The `signoz.io/*` defaults let the SigNoz collectors scrape the server's metrics on port 9090.
+    # @default -- "signoz.io/scrape and signoz.io/port for the metrics endpoint"
+    # @section -- SigNoz
+    annotations:
+      signoz.io/scrape: 'true'
+      signoz.io/port: '9090'
+    # -- Labels to add to the Pod. A key named like a selector label is ignored.
+    # @section -- SigNoz
+    labels: {}
+  # -- Security context for the container.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @section -- SigNoz
+  containerSecurityContext: {}
+  # -- Extra volume mounts for the container.
+  # @section -- SigNoz
+  extraVolumeMounts: []
+  # -- Extra volumes for the Pod.
+  # @section -- SigNoz
+  extraVolumes: []
+  # -- Extra init containers for the Pod.
+  # @section -- SigNoz
+  extraInitContainers: []
+  # -- Extra containers for the Pod.
+  # The SQLite database is on the PVC `signoz-db`, mounted at `/var/lib/signoz`.
+  # @section -- SigNoz
+  extraContainers: []
+  # -- Liveness probe for the container. `null` renders none.
+  # A handler other than `httpGet` must also set `httpGet: null`. Set a field to `null` to drop it.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @default -- "an HTTP GET of /api/v1/health on port http"
+  # @section -- SigNoz
+  livenessProbe:
+    httpGet:
+      port: http
+      path: /api/v1/health
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+    successThreshold: 1
+  # -- Readiness probe for the container. `null` renders none.
+  # A handler other than `httpGet` must also set `httpGet: null`. Set a field to `null` to drop it.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @default -- "an HTTP GET of /api/v1/health?live=1 on port http"
+  # @section -- SigNoz
+  readinessProbe:
+    httpGet:
+      port: http
+      path: /api/v1/health?live=1
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+    successThreshold: 1
+  # -- Startup probe for the container.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @default -- "no startup probe"
+  # @section -- SigNoz
+  startupProbe: {}
+  ingress:
+    # -- Create an Ingress for SigNoz.
+    # @section -- SigNoz Networking
+    enabled: false
+    # -- IngressClass of the Ingress.
+    # Ref: https://kubernetes.io/docs/concepts/services-networking/ingress/#ingress-class
+    # @section -- SigNoz Networking
+    className: ""
+    # -- Annotations to add to the Ingress.
+    # @section -- SigNoz Networking
+    annotations: {}
+    # -- Labels to add to the Ingress. A key that matches a chart label replaces it.
+    # @section -- SigNoz Networking
+    labels: {}
+    # -- Hosts and paths of the Ingress.
+    # A path without `port` routes to `signoz.service.port`, and a path without `pathType` gets `ImplementationSpecific`.
+    # @default -- "the host signoz.domain.com, with the path / on signoz.service.port"
+    # @section -- SigNoz Networking
+    hosts:
+      - host: signoz.domain.com
+        paths:
+          - path: /
+            pathType: ImplementationSpecific
+    # -- TLS settings of the Ingress, as entries with `hosts` and an optional `secretName`.
+    # Ref: https://kubernetes.io/docs/concepts/services-networking/ingress/#tls
+    # @section -- SigNoz Networking
+    tls: []
+  httpRoute:
+    # -- Create a Gateway API HTTPRoute for SigNoz.
+    # The Gateway API CRDs and a Gateway must already exist in the cluster.
+    # @section -- SigNoz Networking
+    enabled: false
+    # -- Annotations to add to the HTTPRoute.
+    # @section -- SigNoz Networking
+    annotations: {}
+    # -- Labels to add to the HTTPRoute. A key that matches a chart label replaces it.
+    # @section -- SigNoz Networking
+    labels: {}
+    # -- Gateways the HTTPRoute attaches to.
+    # Ref: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#attaching-to-gateways
+    # @raw
+    # A listener of a Gateway in another namespace:
+    #
+    #   ```yaml
+    #   - name: my-gateway
+    #     namespace: gateway-system
+    #     sectionName: https
+    #   ```
+    #
+    # @section -- SigNoz Networking
+    parentRefs: []
+    # -- Hostnames the HTTPRoute matches.
+    # Ref: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#hostnames
+    # @section -- SigNoz Networking
+    hostnames: []
+    # -- Rules of the HTTPRoute.
+    # An empty list renders one rule to the SigNoz Service on `signoz.service.port`; a backendRef without `name` or `port` gets the same.
+    # Ref: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#rules
+    # @raw
+    # Only the API paths:
+    #
+    #   ```yaml
+    #   - matches:
+    #       - path:
+    #           type: PathPrefix
+    #           value: /api
+    #     backendRefs:
+    #       - port: 8080
+    #   ```
+    #
+    # @section -- SigNoz Networking
+    rules: []
+  # -- Resource requests and limits for the container.
+  # @default -- "requests of 100m CPU and 100Mi of memory"
+  # @section -- SigNoz
+  resources:
+    requests:
+      cpu: 100m
+      memory: 100Mi
+  # -- PriorityClass of the Pod.
+  # @default -- "no PriorityClass"
+  # @section -- SigNoz
+  priorityClassName: ""
+  # -- Node labels for Pod assignment.
+  # @section -- SigNoz
+  nodeSelector: {}
+  # -- Tolerations for Pod assignment.
+  # @section -- SigNoz
+  tolerations: []
+  # -- Affinity rules for Pod assignment.
+  # @section -- SigNoz
+  affinity: {}
+  # -- Topology spread constraints for Pod assignment.
+  # Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+  # @section -- SigNoz
+  topologySpreadConstraints: []
+  persistence:
+    # -- Enable persistence with a PersistentVolumeClaim. When false, the SQLite database is in an `emptyDir`.
+    # Ignored when `postgresql.enabled` is true.
+    # @section -- SigNoz
+    enabled: true
+    # -- Name of an existing PVC to use. Only used when `signoz.persistence.enabled` is true.
+    # @default -- "none, the chart's volume claim template"
+    # @section -- SigNoz
+    existingClaim: ""
+    # -- StorageClass of the PVC. `-` disables dynamic provisioning, and `global.storageClass` overrides it.
+    # @default -- "the cluster's default StorageClass"
+    # @section -- SigNoz
+    storageClass: null
+    # -- Access modes of the PVC.
+    # Ref: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes
+    # @section -- SigNoz
+    accessModes:
+      - ReadWriteOnce
+    # -- Size of the PVC.
+    # @section -- SigNoz
+    size: 1Gi
+# -- Telemetry store migrator configuration.
+# @section -- Telemetry Store Migrator
+# @default -- "Please checkout the default values in values.yml"
+telemetryStoreMigrator:
+  # -- Enable the telemetry store migrator, a Job that runs on every install and upgrade.
+  # The collector's `check` init container waits for its migrations.
+  # @section -- Telemetry Store Migrator
+  enabled: true
+  # -- Name of the migrator component. The Job is named `<name>-<release revision>`. At most 57 characters.
+  # @section -- Telemetry Store Migrator
+  name: "signoz-telemetrystore-migrator"
+  # -- Annotations added to the Job, merged over the chart's `argocd.argoproj.io/sync-options: Force=true,Replace=true`. A value for that key replaces the chart's.
+  # @default -- {}
+  # @section -- Telemetry Store Migrator
+  annotations: {}
+  # -- Labels to add to the Job. A key the chart also sets takes your value.
+  # @section -- Telemetry Store Migrator
+  labels: {}
+  pod:
+    # -- Labels to add to the Pod. A key the chart also sets keeps the chart's value.
+    # @section -- Telemetry Store Migrator
+    labels: {}
+    # -- Annotations to add to the Pod.
+    # @section -- Telemetry Store Migrator
+    annotations: {}
+  # -- Enable replication in the migrations.
+  # @default -- true
+  # @section -- Telemetry Store Migrator
+  enableReplication: true
+  # -- Timeout of the migration.
+  # @default -- "10m"
+  # @section -- Telemetry Store Migrator
+  timeout: "10m"
+  # -- (int) Seconds Kubernetes keeps a finished migrator Job, and its logs, before deleting it.
+  # Set it (for example `604800`) to clean up Jobs a failed upgrade leaves behind. Leave it unset under Argo CD, which recreates a deleted Job
+  # and re-runs the migrator.
+  # Ref: https://kubernetes.io/docs/concepts/workloads/controllers/ttlafterfinished/
+  # @default -- null
+  # @section -- Telemetry Store Migrator
+  ttlSecondsAfterFinished:
+  # -- Node labels for Pod assignment.
+  # @section -- Telemetry Store Migrator
+  # @default -- {}
+  nodeSelector: {}
+  # -- Tolerations for Pod assignment.
+  # @section -- Telemetry Store Migrator
+  # @default -- []
+  tolerations: []
+  # -- Affinity rules for Pod assignment.
+  # @section -- Telemetry Store Migrator
+  # @default -- {}
+  affinity: {}
+  # -- Topology spread constraints for Pod assignment.
+  # Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+  # @section -- Telemetry Store Migrator
+  # @default -- []
+  topologySpreadConstraints: []
+  # -- PriorityClass of the Pod.
+  # @section -- Telemetry Store Migrator
+  priorityClassName: ""
+  # -- Security context for the Pod.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @section -- Telemetry Store Migrator
+  podSecurityContext: {}
+  # -- Resource requests and limits for the migration containers and the collector's `check` init container.
+  # @section -- Telemetry Store Migrator
+  resources: {}
+  # -- Security context for the migration containers.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @section -- Telemetry Store Migrator
+  containerSecurityContext: {}
+  # -- Extra environment variables for the migration containers and the collector's `check` init container.
+  # An entry named like one the chart sets replaces it.
+  # @section -- Telemetry Store Migrator
+  env: []
+  # -- Sources of extra environment variables for the migration containers and the collector's `check` init container.
+  # @section -- Telemetry Store Migrator
+  envFrom: []
+  # -- Extra volumes for the Pod.
+  # @section -- Telemetry Store Migrator
+  extraVolumes: []
+  # -- Extra volume mounts for the migration containers.
+  # @section -- Telemetry Store Migrator
+  extraVolumeMounts: []
+  # -- ServiceAccount of the migrator Job; by default none is created and the Job runs as `default`.
+  # Set `create: true` when a policy or credential is bound to a ServiceAccount. On an install from a chart before 1.0.0, first delete
+  # the old `signoz-telemetrystore-migrator` ServiceAccount or upgrade with `--take-ownership`.
+  # @section -- Telemetry Store Migrator
+  serviceAccount:
+    # -- Create a ServiceAccount.
+    # @section -- Telemetry Store Migrator
+    create: false
+    # -- Annotations to add to the ServiceAccount.
+    # @section -- Telemetry Store Migrator
+    annotations: {}
+    # -- Name of the ServiceAccount to create, or of an existing one to run as when `create` is false.
+    # @section -- Telemetry Store Migrator
+    name:
+# -- OpenTelemetry Collector configuration.
+# @section -- Otel Collector
+# @default -- "Please checkout the default values in values.yml"
+otelCollector:
+  # -- Name of the collector component.
+  # @default -- "otel-collector"
+  # @section -- Otel Collector
+  name: "otel-collector"
+  image:
+    # -- Image repository, with its registry. `global.imageRegistry` replaces that registry when set.
+    # @section -- Otel Collector
+    repository: docker.io/signoz/signoz-otel-collector
+    # -- Image tag.
+    # @section -- Otel Collector
+    tag: v0.166.0
+    # -- Image pull policy.
+    # @section -- Otel Collector
+    pullPolicy: IfNotPresent
+  # -- Image pull secrets for the collector Pod, as a list of Secret names.
+  # @section -- Otel Collector
+  imagePullSecrets: []
+  # -- Deployment strategy.
+  # Ref: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#strategy
+  # @section -- Otel Collector
+  # @default -- "RollingUpdate"
+  strategy: ""
+  # -- Extra arguments for the container, added after the chart's `--config`, `--manager-config` and `--copy-path`.
+  # @section -- Otel Collector
+  extraArgs: []
+  configMap:
+    # -- Create a ConfigMap.
+    # @section -- Otel Collector
+    create: true
+  serviceAccount:
+    # -- Create a ServiceAccount.
+    # @section -- Otel Collector
+    create: true
+    # -- Annotations to add to the ServiceAccount.
+    # @section -- Otel Collector
+    annotations: {}
+    # -- Name of the ServiceAccount. When empty and `create` is true, the chart generates one.
+    # @section -- Otel Collector
+    name:
+  service:
+    # -- Annotations to add to the Service.
+    # @section -- Otel Collector Networking
+    annotations: {}
+    # -- Labels to add to the Service.
+    # @section -- Otel Collector Networking
+    labels: {}
+    # -- Kubernetes Service type: `ClusterIP`, `NodePort` or `LoadBalancer`.
+    # @section -- Otel Collector Networking
+    type: ClusterIP
+    # -- Source ranges allowed when the Service type is `LoadBalancer`.
+    # @section -- Otel Collector Networking
+    loadBalancerSourceRanges: []
+  # -- Annotations to add to the Deployment.
+  # @section -- Otel Collector
+  # @default -- null
+  annotations:
+  # -- Labels to add to the Deployment. A key that repeats a chart label replaces its value.
+  # @section -- Otel Collector
+  labels: {}
+  pod:
+    # -- Annotations to add to the Pod. Set a key to `null` to drop a default.
+    # A `checksum/config` key is ignored.
+    # @section -- Otel Collector
+    annotations:
+      signoz.io/scrape: 'true'
+      signoz.io/port: '8888'
+    # -- Labels to add to the Pod. A key named like a selector label is ignored.
+    # @section -- Otel Collector
+    labels: {}
+  # -- Extra environment variables for the container. An entry named like one the chart sets replaces it.
+  # The chart sets the `CLICKHOUSE_*` and `K8S_*` variables and `LOW_CARDINAL_EXCEPTION_GROUPING`.
+  # @raw
+  # Group exceptions with low cardinality:
+  #
+  #   ```yaml
+  #   - name: LOW_CARDINAL_EXCEPTION_GROUPING
+  #     value: "true"
+  #   ```
+  #
+  # @section -- Otel Collector
+  env: []
+  # -- Sources of extra environment variables for the container.
+  # @section -- Otel Collector
+  envFrom: []
+  # -- Seconds a new Pod must be ready before it counts as available.
+  # Ref: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#min-ready-seconds
+  # @section -- Otel Collector
+  # @default -- 5
+  minReadySeconds: 5
+  # -- Seconds the Deployment may take to progress before it is marked failed.
+  # Ref: https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#progress-deadline-seconds
+  # @section -- Otel Collector
+  # @default -- 600
+  progressDeadlineSeconds: 600
+  # -- Number of replicas.
+  # @section -- Otel Collector
+  # @default -- 1
+  replicaCount: 1
+  clusterRole:
+    # -- Create a ClusterRole.
+    # @section -- Otel Collector
+    create: true
+    # -- Annotations to add to the ClusterRole.
+    # @section -- Otel Collector
+    annotations: {}
+    # -- Name of the ClusterRole. When empty, the chart generates one.
+    # @section -- Otel Collector
+    name: ""
+    # -- RBAC rules of the ClusterRole. The `k8sattributes` processor requires them.
+    # @default -- "See values.yaml"
+    # @section -- Otel Collector
+    rules:
+      - apiGroups: [""]
+        resources: ["pods", "namespaces", "nodes"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["apps"]
+        resources: ["replicasets"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["extensions"]
+        resources: ["replicasets"]
+        verbs: ["get", "list", "watch"]
+      - apiGroups: ["batch"]
+        resources: ["jobs"]
+        verbs: ["get", "list", "watch"]
+    clusterRoleBinding:
+      # -- Annotations to add to the ClusterRoleBinding.
+      # @section -- Otel Collector
+      annotations: {}
+      # -- Name of the ClusterRoleBinding. When empty, the chart generates one.
+      # @section -- Otel Collector
+      name: ""
+  # -- Port configuration. Each entry is a port of the collector container and of its Service.
+  # An entry of your own needs `enabled`, `containerPort`, `servicePort` and `protocol`. Its name is a port name of at most 15 characters.
+  # An entry may also set `appProtocol`, the application protocol of its Service port.
+  # Ref: https://kubernetes.io/docs/concepts/services-networking/service/#application-protocol
+  # @raw
+  # HTTP/2 cleartext from a Gateway to OTLP gRPC, for `otelCollector.grpcRoute`:
+  #
+  #   ```yaml
+  #   otlp:
+  #     appProtocol: kubernetes.io/h2c
+  #   ```
+  #
+  # @section -- Otel Collector Ports
+  # @default -- "Please checkout the default values in values.yml"
+  ports:
+    otlp:
+      # -- Enable the Service port for OTLP gRPC.
+      # @section -- Otel Collector Ports
+      enabled: true
+      # -- Container port for OTLP gRPC.
+      # @section -- Otel Collector Ports
+      containerPort: 4317
+      # -- Service port for OTLP gRPC.
+      # @section -- Otel Collector Ports
+      servicePort: 4317
+      # -- NodePort for OTLP gRPC.
+      # @section -- Otel Collector Ports
+      nodePort: ""
+      # -- Protocol for OTLP gRPC.
+      # @section -- Otel Collector Ports
+      protocol: TCP
+    otlp-http:
+      # -- Enable the Service port for OTLP HTTP.
+      # @section -- Otel Collector Ports
+      enabled: true
+      # -- Container port for OTLP HTTP.
+      # @section -- Otel Collector Ports
+      containerPort: 4318
+      # -- Service port for OTLP HTTP.
+      # @section -- Otel Collector Ports
+      servicePort: 4318
+      # -- NodePort for OTLP HTTP.
+      # @section -- Otel Collector Ports
+      nodePort: ""
+      # -- Protocol for OTLP HTTP.
+      # @section -- Otel Collector Ports
+      protocol: TCP
+    jaeger-thrift:
+      # -- Enable the Service port for Jaeger Thrift.
+      # @section -- Otel Collector Ports
+      enabled: true
+      # -- Container port for Jaeger Thrift.
+      # @section -- Otel Collector Ports
+      containerPort: 14268
+      # -- Service port for Jaeger Thrift.
+      # @section -- Otel Collector Ports
+      servicePort: 14268
+      # -- NodePort for Jaeger Thrift.
+      # @section -- Otel Collector Ports
+      nodePort: ""
+      # -- Protocol for Jaeger Thrift.
+      # @section -- Otel Collector Ports
+      protocol: TCP
+    jaeger-grpc:
+      # -- Enable the Service port for Jaeger gRPC.
+      # @section -- Otel Collector Ports
+      enabled: true
+      # -- Container port for Jaeger gRPC.
+      # @section -- Otel Collector Ports
+      containerPort: 14250
+      # -- Service port for Jaeger gRPC.
+      # @section -- Otel Collector Ports
+      servicePort: 14250
+      # -- NodePort for Jaeger gRPC.
+      # @section -- Otel Collector Ports
+      nodePort: ""
+      # -- Protocol for Jaeger gRPC.
+      # @section -- Otel Collector Ports
+      protocol: TCP
+    metrics:
+      # -- Enable the Service port for internal metrics.
+      # @section -- Otel Collector Ports
+      enabled: true
+      # -- Container port for internal metrics.
+      # @section -- Otel Collector Ports
+      containerPort: 8888
+      # -- Service port for internal metrics.
+      # @section -- Otel Collector Ports
+      servicePort: 8888
+      # -- NodePort for internal metrics.
+      # @section -- Otel Collector Ports
+      nodePort: ""
+      # -- Protocol for internal metrics.
+      # @section -- Otel Collector Ports
+      protocol: TCP
+    zpages:
+      # -- Enable the Service port for zPages.
+      # @section -- Otel Collector Ports
+      enabled: false
+      # -- Container port for zPages.
+      # @section -- Otel Collector Ports
+      containerPort: 55679
+      # -- Service port for zPages.
+      # @section -- Otel Collector Ports
+      servicePort: 55679
+      # -- NodePort for zPages.
+      # @section -- Otel Collector Ports
+      nodePort: ""
+      # -- Protocol for zPages.
+      # @section -- Otel Collector Ports
+      protocol: TCP
+    pprof:
+      # -- Enable the Service port for pprof.
+      # @section -- Otel Collector Ports
+      enabled: false
+      # -- Container port for pprof.
+      # @section -- Otel Collector Ports
+      containerPort: 1777
+      # -- Service port for pprof.
+      # @section -- Otel Collector Ports
+      servicePort: 1777
+      # -- NodePort for pprof.
+      # @section -- Otel Collector Ports
+      nodePort: ""
+      # -- Protocol for pprof.
+      # @section -- Otel Collector Ports
+      protocol: TCP
+    logsheroku:
+      # -- Enable the Service port for Heroku logs.
+      # @section -- Otel Collector Ports
+      enabled: true
+      # -- Container port for Heroku logs.
+      # @section -- Otel Collector Ports
+      containerPort: 8081
+      # -- Service port for Heroku logs.
+      # @section -- Otel Collector Ports
+      servicePort: 8081
+      # -- NodePort for Heroku logs.
+      # @section -- Otel Collector Ports
+      nodePort: ""
+      # -- Protocol for Heroku logs.
+      # @section -- Otel Collector Ports
+      protocol: TCP
+    logsjson:
+      # -- Enable the Service port for JSON logs.
+      # @section -- Otel Collector Ports
+      enabled: true
+      # -- Container port for JSON logs.
+      # @section -- Otel Collector Ports
+      containerPort: 8082
+      # -- Service port for JSON logs.
+      # @section -- Otel Collector Ports
+      servicePort: 8082
+      # -- NodePort for JSON logs.
+      # @section -- Otel Collector Ports
+      nodePort: ""
+      # -- Protocol for JSON logs.
+      # @section -- Otel Collector Ports
+      protocol: TCP
+  # -- Liveness probe for the container. `null` renders none.
+  # A handler other than `httpGet` must also set `httpGet: null`.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @default -- "httpGet on port 13133, path /"
+  # @section -- Otel Collector
+  livenessProbe:
+    httpGet:
+      port: 13133
+      path: /
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+    successThreshold: 1
+  # -- Readiness probe for the container.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @default -- "httpGet on port 13133, path /"
+  # @section -- Otel Collector
+  readinessProbe:
+    httpGet:
+      port: 13133
+      path: /
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 6
+    successThreshold: 1
+  # -- Startup probe for the container. It holds the liveness and readiness probes back until it succeeds.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/
+  # @default -- "no startup probe"
+  # @section -- Otel Collector
+  startupProbe: {}
+  # -- Extra volume mounts for the collector container and its `check` init container.
+  # @section -- Otel Collector
+  extraVolumeMounts: []
+  # -- Extra volumes for the Pod.
+  # @section -- Otel Collector
+  # @default -- []
+  extraVolumes: []
+  ingress:
+    # -- Create an Ingress for the collector.
+    # @section -- Otel Collector Networking
+    enabled: false
+    # -- IngressClass of the Ingress.
+    # Ref: https://kubernetes.io/docs/concepts/services-networking/ingress/#ingress-class
+    # @section -- Otel Collector Networking
+    className: ""
+    # -- Annotations to add to the Ingress.
+    # @section -- Otel Collector Networking
+    annotations: {}
+    # -- Labels to add to the Ingress. A key that matches a chart label replaces it.
+    # @section -- Otel Collector Networking
+    labels: {}
+    # -- Hosts and paths of the Ingress.
+    # A path without `port` routes to `otelCollector.ports.otlp-http.servicePort`, and a path without `pathType` gets `ImplementationSpecific`.
+    # @default -- "the host otelcollector.domain.com, with the path / on otelCollector.ports.otlp-http.servicePort"
+    # @section -- Otel Collector Networking
+    hosts:
+      - host: otelcollector.domain.com
+        paths:
+          - path: /
+            pathType: ImplementationSpecific
+    # -- TLS settings of the Ingress.
+    # Ref: https://kubernetes.io/docs/concepts/services-networking/ingress/#tls
+    # @section -- Otel Collector Networking
+    tls: []
+    #  - secretName: chart-example-tls
+    #    hosts:
+    #      - otelcollector.domain.com
+  httpRoute:
+    # -- Create a Gateway API HTTPRoute for the collector.
+    # The Gateway API CRDs and a Gateway must already exist in the cluster.
+    # @section -- Otel Collector Networking
+    enabled: false
+    # -- Annotations to add to the HTTPRoute.
+    # @section -- Otel Collector Networking
+    annotations: {}
+    # -- Labels to add to the HTTPRoute. A key that matches a chart label replaces it.
+    # @section -- Otel Collector Networking
+    labels: {}
+    # -- Gateways the HTTPRoute attaches to.
+    # Ref: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#attaching-to-gateways
+    # @raw
+    # A listener of a Gateway in another namespace:
+    #
+    #   ```yaml
+    #   - name: my-gateway
+    #     namespace: gateway-system
+    #     sectionName: https
+    #   ```
+    #
+    # @section -- Otel Collector Networking
+    parentRefs: []
+    # -- Hostnames the HTTPRoute matches.
+    # Ref: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#hostnames
+    # @section -- Otel Collector Networking
+    hostnames: []
+    # -- Rules of the HTTPRoute.
+    # An empty list renders one rule to the collector Service on `otelCollector.ports.otlp-http.servicePort`; a backendRef without `name` or `port` gets the same.
+    # Ref: https://gateway-api.sigs.k8s.io/reference/api-types/httproute/#rules
+    # @raw
+    # Only the OTLP HTTP paths:
+    #
+    #   ```yaml
+    #   - matches:
+    #       - path:
+    #           type: PathPrefix
+    #           value: /v1
+    #     backendRefs:
+    #       - port: 4318
+    #   ```
+    #
+    # @section -- Otel Collector Networking
+    rules: []
+  grpcRoute:
+    # -- Create a Gateway API GRPCRoute for the collector.
+    # The Gateway API CRDs, of v1.1 or later, and a Gateway must already exist in the cluster.
+    # @section -- Otel Collector Networking
+    enabled: false
+    # -- Annotations to add to the GRPCRoute.
+    # @section -- Otel Collector Networking
+    annotations: {}
+    # -- Labels to add to the GRPCRoute. A key that matches a chart label replaces it.
+    # @section -- Otel Collector Networking
+    labels: {}
+    # -- Gateways the GRPCRoute attaches to.
+    # Ref: https://gateway-api.sigs.k8s.io/reference/api-types/grpcroute/#attaching-to-gateways
+    # @raw
+    # A listener of a Gateway in another namespace:
+    #
+    #   ```yaml
+    #   - name: my-gateway
+    #     namespace: gateway-system
+    #     sectionName: grpc
+    #   ```
+    #
+    # @section -- Otel Collector Networking
+    parentRefs: []
+    # -- Hostnames the GRPCRoute matches.
+    # Keep them apart from `otelCollector.httpRoute.hostnames` on a shared listener: implementations may reject one of the two routes.
+    # Ref: https://gateway-api.sigs.k8s.io/reference/api-types/grpcroute/#cross-serving
+    # @section -- Otel Collector Networking
+    hostnames: []
+    # -- Rules of the GRPCRoute.
+    # An empty list renders one rule to the collector Service on `otelCollector.ports.otlp.servicePort`; a backendRef without `name` or `port` gets the same.
+    # Ref: https://gateway-api.sigs.k8s.io/reference/api-types/grpcroute/#rules
+    # @raw
+    # Only OTLP traces:
+    #
+    #   ```yaml
+    #   - matches:
+    #       - method:
+    #           service: opentelemetry.proto.collector.trace.v1.TraceService
+    #           method: Export
+    #     backendRefs:
+    #       - port: 4317
+    #   ```
+    #
+    # @section -- Otel Collector Networking
+    rules: []
+  # -- Resource requests and limits for the container.
+  # @section -- Otel Collector
+  # @default -- { requests: { cpu: "100m", memory: "200Mi" } }
+  resources:
+    requests:
+      cpu: 100m
+      memory: 200Mi
+  #   limits:
+  #     cpu: "1"
+  #     memory: 2Gi
+
+  # -- PriorityClass of the Pod.
+  # @section -- Otel Collector
+  # @default -- ""
+  priorityClassName: ""
+  # -- Node labels for Pod assignment.
+  # @section -- Otel Collector
+  # @default -- {}
+  nodeSelector: {}
+  # -- Tolerations for Pod assignment.
+  # @section -- Otel Collector
+  # @default -- []
+  tolerations: []
+  # -- Affinity rules for Pod assignment.
+  # @section -- Otel Collector
+  # @default -- {}
+  affinity: {}
+  # -- Topology spread constraints for Pod assignment.
+  # Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+  # @section -- Otel Collector
+  # @default -- "Please checkout the default values in values.yml"
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: kubernetes.io/hostname
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/component: otel-collector
+  # -- Security context for the Pod.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @section -- Otel Collector
+  # @default -- {}
+  podSecurityContext: {}
+  # fsGroup: 2000
+
+  # -- Security context for the collector container and its `check` init container.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @section -- Otel Collector
+  containerSecurityContext: {}
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # readOnlyRootFilesystem: true
+  # runAsNonRoot: true
+  # runAsUser: 1000
+
+  autoscaling:
+    # -- Enable autoscaling with a HorizontalPodAutoscaler (HPA).
+    # Ref: https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/
+    # @section -- Otel Collector
+    enabled: false
+    # -- Minimum number of replicas.
+    # @section -- Otel Collector
+    minReplicas: 1
+    # -- Maximum number of replicas.
+    # @section -- Otel Collector
+    maxReplicas: 11
+    # -- Target CPU utilization percentage.
+    # @section -- Otel Collector
+    targetCPUUtilizationPercentage: 50
+    # -- Target memory utilization percentage.
+    # @section -- Otel Collector
+    targetMemoryUtilizationPercentage: 50
+    # -- Scaling behavior policies.
+    # @section -- Otel Collector
+    behavior: {}
+    # scaleDown:
+    #   stabilizationWindowSeconds: 300
+    #  policies:
+    #   - type: Pods
+    #     value: 1
+    #     periodSeconds: 180
+    # scaleUp:
+    #   stabilizationWindowSeconds: 300
+    #   policies:
+    #   - type: Pods
+    #     value: 2
+    #     periodSeconds: 60
+
+    # -- Template for autoscaling.
+    # @section -- Otel Collector
+    autoscalingTemplate: []
+    keda:
+      # -- Annotations to add to the KEDA ScaledObject.
+      # @section -- Otel Collector
+      annotations:
+      # -- Enable autoscaling with KEDA.
+      # @section -- Otel Collector
+      enabled: false
+      # -- Polling interval for metrics data, in seconds.
+      # @section -- Otel Collector
+      pollingInterval: "30"
+      # -- Cooldown period before scaling down, in seconds.
+      # @section -- Otel Collector
+      cooldownPeriod: "300"
+      # -- Minimum replica count for KEDA.
+      # @section -- Otel Collector
+      minReplicaCount: "1"
+      # -- Maximum replica count for KEDA.
+      # @section -- Otel Collector
+      maxReplicaCount: "5"
+      # -- KEDA trigger configuration.
+      # @section -- Otel Collector
+      triggers: []
+  # -- OpenTelemetry Collector pipeline configuration.
+  # @section -- Otel Collector Configuration
+  # @default -- "Please checkout the default values in values.yml"
+  config:
+    connectors:
+      signozmeter:
+        metrics_flush_interval: 1h
+        dimensions:
+          - name: service.name
+          - name: deployment.environment
+          - name: host.name
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+            max_recv_msg_size_mib: 16
+          http:
+            endpoint: 0.0.0.0:4318
+      jaeger:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:14250
+          thrift_http:
+            endpoint: 0.0.0.0:14268
+      httplogreceiver/heroku:
+        endpoint: 0.0.0.0:8081
+        source: heroku
+      httplogreceiver/json:
+        endpoint: 0.0.0.0:8082
+        source: json
+    processors:
+      batch:
+        send_batch_size: 50000
+        timeout: 1s
+      batch/meter:
+        send_batch_max_size: 25000
+        send_batch_size: 20000
+        timeout: 1s
+      # Memory Limiter processor. If not set, it will be overridden with values based on k8s resource limits.
+      # ref: https://github.com/open-telemetry/opentelemetry-collector/blob/main/processor/memorylimiterprocessor/README.md
+      # memory_limiter: null
+      signozspanmetrics/delta:
+        metrics_exporter: signozclickhousemetrics
+        latency_histogram_buckets: [100us, 1ms, 2ms, 6ms, 10ms, 50ms, 100ms, 250ms, 500ms, 1000ms, 1400ms, 2000ms, 5s, 10s, 20s, 40s, 60s]
+        dimensions_cache_size: 100000
+        dimensions:
+          - name: service.namespace
+            default: default
+          - name: deployment.environment
+            default: default
+          - name: signoz.collector.id
+        aggregation_temporality: AGGREGATION_TEMPORALITY_DELTA
+      # AI observability processors, present in signoz-otel-collector 0.144.11 and later. SigNoz fills them over OpAMP.
+      # Keep both in the traces pipeline when overriding it, or drop both when pinning an older collector.
+      signozspanmapper:
+        groups: []
+      signozllmpricing:
+        attrs:
+          model: gen_ai.request.model
+          in: gen_ai.usage.input_tokens
+          out: gen_ai.usage.output_tokens
+          cache_read: gen_ai.usage.cache_read.input_tokens
+          cache_write: gen_ai.usage.cache_creation.input_tokens
+        default_pricing:
+          rules: []
+        output_attrs:
+          in: signoz.gen_ai.usage.input_tokens.cost
+          out: signoz.gen_ai.usage.output_tokens.cost
+          cache_read: signoz.gen_ai.usage.cache_read.input_tokens.cost
+          cache_write: signoz.gen_ai.usage.cache_write.input_tokens.cost
+          total: signoz.gen_ai.usage.tokens.cost
+      # Logs normalizer, present in signoz-otel-collector 0.144.15 and later. Drop it when pinning an older collector.
+      signozlogsnormalizer: {}
+      filter/drop_stale:
+        error_mode: ignore
+        logs:
+          log_record:
+            - time_unix_nano != 0 and time < Now() - Duration("360h")
+            - time_unix_nano == 0 and observed_time_unix_nano != 0 and observed_time < Now() - Duration("360h")
+        metrics:
+          datapoint:
+            - time_unix_nano != 0 and time < Now() - Duration("360h")
+        traces:
+          span:
+            - start_time_unix_nano != 0 and start_time < Now() - Duration("360h")
+    extensions:
+      health_check:
+        endpoint: 0.0.0.0:13133
+      zpages:
+        endpoint: localhost:55679
+      pprof:
+        endpoint: localhost:1777
+    exporters:
+      clickhousetraces:
+        datasource: tcp://${env:CLICKHOUSE_USER}:${env:CLICKHOUSE_PASSWORD}@${env:CLICKHOUSE_HOST}:${env:CLICKHOUSE_PORT}/${env:CLICKHOUSE_TRACE_DATABASE}
+        timeout: 45s
+        low_cardinal_exception_grouping: ${env:LOW_CARDINAL_EXCEPTION_GROUPING}
+        use_new_schema: true
+      signozclickhousemetrics:
+        dsn: tcp://${env:CLICKHOUSE_USER}:${env:CLICKHOUSE_PASSWORD}@${env:CLICKHOUSE_HOST}:${env:CLICKHOUSE_PORT}/${env:CLICKHOUSE_DATABASE}
+        timeout: 45s
+      clickhouselogsexporter:
+        dsn: tcp://${env:CLICKHOUSE_USER}:${env:CLICKHOUSE_PASSWORD}@${env:CLICKHOUSE_HOST}:${env:CLICKHOUSE_PORT}/${env:CLICKHOUSE_LOG_DATABASE}
+        timeout: 45s
+        use_new_schema: true
+      metadataexporter:
+        enabled: true
+        dsn: tcp://${env:CLICKHOUSE_USER}:${env:CLICKHOUSE_PASSWORD}@${env:CLICKHOUSE_HOST}:${env:CLICKHOUSE_PORT}/signoz_metadata
+        timeout: 45s
+        tenant_id: ${env:TENANT_ID}
+        cache:
+          provider: in_memory
+      signozclickhousemeter:
+        dsn: tcp://${env:CLICKHOUSE_USER}:${env:CLICKHOUSE_PASSWORD}@${env:CLICKHOUSE_HOST}:${env:CLICKHOUSE_PORT}/${env:CLICKHOUSE_METER_DATABASE}
+        timeout: 45s
+        sending_queue:
+          enabled: false
+    service:
+      telemetry:
+        logs:
+          encoding: json
+        # Serves the collector's own metrics on port 8888 on the Pod network, where the `signoz.io/*` annotations on the Pod point.
+        metrics:
+          readers:
+            - pull:
+                exporter:
+                  prometheus:
+                    host: 0.0.0.0
+                    port: 8888
+      extensions: [health_check, zpages, pprof]
+      pipelines:
+        traces:
+          receivers: [otlp, jaeger]
+          processors: [signozspanmetrics/delta, signozspanmapper, signozllmpricing, filter/drop_stale, batch]
+          exporters: [clickhousetraces, metadataexporter, signozmeter]
+        metrics:
+          receivers: [otlp]
+          processors: [filter/drop_stale, batch]
+          exporters: [metadataexporter, signozclickhousemetrics, signozmeter]
+        logs:
+          receivers: [otlp, httplogreceiver/heroku, httplogreceiver/json]
+          processors: [signozlogsnormalizer, filter/drop_stale, batch]
+          exporters: [clickhouselogsexporter, metadataexporter, signozmeter]
+        metrics/meter:
+          receivers: [signozmeter]
+          processors: [batch/meter]
+          exporters: [signozclickhousemeter]
+# @section -- Postgres
+postgresql:
+  # -- Install PostgreSQL. Switching an existing release from SQLite to Postgres needs a new release.
+  # @section -- Postgres
+  enabled: false
+  # -- Namespace of Postgres. Empty means the release namespace.
+  # @section -- Postgres
+  namespace: ""
+  # -- Override the chart name.
+  # @section -- Postgres
+  nameOverride: ""
+  # -- Override the full resource name.
+  # @section -- Postgres
+  fullnameOverride: ""
+  # -- Number of replicas.
+  # @default -- 1
+  # @section -- Postgres
+  replicaCount: 1
+  image:
+    # -- Image repository.
+    # @default -- "postgres"
+    # @section -- Postgres
+    repository: postgres
+    # -- Image tag.
+    # @default -- "15"
+    # @section -- Postgres
+    tag: 15
+    # -- Image pull policy.
+    # @default -- "IfNotPresent"
+    # @section -- Postgres
+    pullPolicy: IfNotPresent
+  # -- Image pull secrets for the Postgres Pod.
+  # @default -- []
+  # @section -- Postgres
+  imagePullSecrets: []
+  service:
+    # -- Annotations to add to the Service.
+    # @default -- {}
+    # @section -- Postgres
+    annotations: {}
+    # -- Labels to add to the Service.
+    # @default -- {}
+    # @section -- Postgres
+    labels: {}
+    # -- Kubernetes Service type.
+    # @default -- "ClusterIP"
+    # @section -- Postgres
+    type: ClusterIP
+    # -- Service port.
+    # @default -- 5432
+    # @section -- Postgres
+    port: 5432
+  auth:
+    # -- User to create.
+    # @default -- "signoz"
+    # @section -- Postgres
+    username: "signoz"
+    # -- Password of the user, stored in the Secret `<fullname>-auth` under the key `password`. Ignored when `auth.existingSecret` is set.
+    # @section -- Postgres
+    password: "signoz123"
+    # -- Database to create.
+    # @default -- ""
+    # @section -- Postgres
+    database: "signoz"
+    # -- Name of a Secret you created that holds the password. When set, the chart creates no Secret and ignores `auth.password`.
+    # @default -- ""
+    # @section -- Postgres
+    existingSecret: ""
+    secretKeys:
+      # -- Key of the password inside `auth.existingSecret`.
+      # @default -- "password"
+      # @section -- Postgres
+      userPasswordKey: ""
+  # -- Resource requests and limits for the container.
+  # @default -- {}
+  # @section -- Postgres
+  resources: {}
+  # -- PriorityClass of the Pod.
+  # @default -- ""
+  # @section -- Postgres
+  priorityClassName: ""
+  # -- Security context for the Pod.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @default -- {}
+  # @section -- Postgres
+  podSecurityContext: {}
+  # -- Security context for the container.
+  # Ref: https://kubernetes.io/docs/tasks/configure-pod-container/security-context/
+  # @default -- {}
+  # @section -- Postgres
+  securityContext: {}
+  # -- Annotations to add to the Pod.
+  # @default -- {}
+  # @section -- Postgres
+  podAnnotations: {}
+  # -- Annotations to add to the Postgres objects.
+  # @default -- {}
+  # @section -- Postgres
+  annotations: {}
+  # -- Node labels for Pod assignment.
+  # @default -- {}
+  # @section -- Postgres
+  nodeSelector: {}
+  # -- Tolerations for Pod assignment.
+  # @default -- []
+  # @section -- Postgres
+  tolerations: []
+  # -- Affinity rules for Pod assignment.
+  # @default -- {}
+  # @section -- Postgres
+  affinity: {}
+  # -- Topology spread constraints for Pod assignment.
+  # Ref: https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/
+  # @default -- []
+  # @section -- Postgres
+  topologySpreadConstraints: []
+  livenessProbe:
+    # -- Enable the liveness probe.
+    # @default -- true
+    # @section -- Postgres
+    enabled: true
+    # -- Initial delay of the liveness probe, in seconds.
+    # @default -- 20
+    # @section -- Postgres
+    initialDelaySeconds: 20
+    # -- Period of the liveness probe, in seconds.
+    # @default -- 10
+    # @section -- Postgres
+    periodSeconds: 10
+    # -- Timeout of the liveness probe, in seconds.
+    # @default -- 5
+    # @section -- Postgres
+    timeoutSeconds: 5
+    # -- Success threshold of the liveness probe.
+    # @default -- 1
+    # @section -- Postgres
+    successThreshold: 1
+    # -- Failure threshold of the liveness probe.
+    # @default -- 6
+    # @section -- Postgres
+    failureThreshold: 6
+  readinessProbe:
+    # -- Enable the readiness probe.
+    # @default -- true
+    # @section -- Postgres
+    enabled: true
+    # -- Initial delay of the readiness probe, in seconds.
+    # @default -- 5
+    # @section -- Postgres
+    initialDelaySeconds: 5
+    # -- Period of the readiness probe, in seconds.
+    # @default -- 5
+    # @section -- Postgres
+    periodSeconds: 5
+    # -- Timeout of the readiness probe, in seconds.
+    # @default -- 3
+    # @section -- Postgres
+    timeoutSeconds: 3
+    # -- Success threshold of the readiness probe.
+    # @default -- 1
+    # @section -- Postgres
+    successThreshold: 1
+    # -- Failure threshold of the readiness probe.
+    # @default -- 6
+    # @section -- Postgres
+    failureThreshold: 6
+  startupProbe:
+    # -- Enable the startup probe. It passes once Postgres answers and no dump waits at `backups/pre-upgrade.sql`.
+    # The liveness and readiness probes start only after it passes.
+    # @section -- Postgres
+    enabled: true
+    # -- Delay before the first startup probe.
+    # @section -- Postgres
+    initialDelaySeconds: 0
+    # -- Interval between startup probes.
+    # @section -- Postgres
+    periodSeconds: 10
+    # -- Timeout of each startup probe.
+    # @section -- Postgres
+    timeoutSeconds: 5
+    # -- Consecutive successes for the startup probe to pass. Kubernetes accepts only 1.
+    # @section -- Postgres
+    successThreshold: 1
+    # -- Consecutive failures before the container is restarted.
+    # With the default period, a first start has 30 minutes to load a dump.
+    # @section -- Postgres
+    failureThreshold: 180
+  persistence:
+    # -- Enable persistence with a PersistentVolumeClaim.
+    # @default -- true
+    # @section -- Postgres
+    enabled: true
+    # -- Name of an existing PVC to use. Rendered as a template.
+    # `{{ .Release.Name }}-{{ .Chart.Name }}` names the PVC `<release>-postgresql`.
+    # @default -- "none, the chart's volume claim template"
+    # @section -- Postgres
+    existingClaim: ""
+    # -- Size of the PVC.
+    # @default -- "10Gi"
+    # @section -- Postgres
+    size: 10Gi
+    # -- StorageClass of the PVC.
+    # @default -- null
+    # @section -- Postgres
+    storageClass: null
+    # -- Access modes of the PVC.
+    # Ref: https://kubernetes.io/docs/concepts/storage/persistent-volumes/#access-modes
+    # @default -- ["ReadWriteOnce"]
+    # @section -- Postgres
+    accessModes:
+      - ReadWriteOnce
+    # -- Mount path of the data PVC.
+    # At `/var/lib/postgresql`, the chart also mounts the PVC's `data` directory at `/var/lib/postgresql/data`, so the database is on the PVC.
+    # Not applied to the official `postgres` image at tag 18 or later, or when an `additionalVolumeMounts` entry uses that path.
+    # At any other path, `persistence.dataDir` must be under this one.
+    # @section -- Postgres
+    mountPath: /var/lib/postgresql
+    # -- Subpath of the PVC that holds the Postgres data.
+    # @default -- ""
+    # @section -- Postgres
+    subPath: ""
+    # -- Data directory of Postgres (`PGDATA`). It must be a subdirectory of `persistence.mountPath`.
+    # A container that does not run as root cannot initialize the `data` directory. Use `/var/lib/postgresql/pgdata` for it.
+    # @section -- Postgres
+    dataDir: /var/lib/postgresql/data
+  # Before an upgrade, dumps a database not on the PVC for the new Pod to load.
+  upgradeBackupHook:
+    # -- Run the pre-upgrade hook Job that dumps a database not on the PVC, for the new Pod to load.
+    # Not run on `helm install`, without persistence, with a `persistence.mountPath` other than `/var/lib/postgresql`, with a
+    # `persistence.dataDir` outside it, with an `additionalVolumeMounts` entry at or above the data directory, with a `ReadWriteOncePod` PVC, or with `replicaCount: 0`.
+    # It runs on the Postgres Pod's node. While that Pod is absent, the upgrade fails after `activeDeadlineSeconds` with `DeadlineExceeded`.
+    # When false without a dump taken by hand, a database that is not on the PVC is lost: https://signoz.io/docs/operate/migration/upgrade-0-152/#take-the-postgresql-dump-by-hand
+    # @section -- Postgres
+    enabled: true
+    # -- Time limit of the Job. When it passes, the Job and the upgrade fail.
+    # A value of 300 or more needs `helm upgrade --timeout` raised with it.
+    # @section -- Postgres
+    activeDeadlineSeconds: 240
+    # -- Resource requests and limits for the container. `null` sets none, and `{}` keeps the defaults.
+    # @default -- "requests 50m CPU and 64Mi memory, limits 1 CPU and 256Mi memory"
+    # @section -- Postgres
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        cpu: "1"
+        memory: 256Mi
+    # -- Node labels for Pod assignment. They must match the node of the Postgres Pod.
+    # @default -- "the value of `nodeSelector`"
+    # @section -- Postgres
+    nodeSelector: {}
+    # -- Tolerations for Pod assignment, added to the Postgres Pod's `tolerations`.
+    # @section -- Postgres
+    tolerations: []
+    # -- PriorityClass of the Pod.
+    # @default -- "the value of `priorityClassName`"
+    # @section -- Postgres
+    priorityClassName: ""
+    # -- Annotations to add to the Pod.
+    # @section -- Postgres
+    podAnnotations: {}
+    # -- Labels to add to the Pod. A key the chart also sets keeps the chart's value.
+    # @section -- Postgres
+    podLabels: {}
+    # -- Annotations to add to the Job. The `helm.sh/hook`, `helm.sh/hook-weight` and `helm.sh/hook-delete-policy` keys are ignored.
+    # @section -- Postgres
+    annotations: {}
+  # -- Extra arguments for the container.
+  # @default -- []
+  # @section -- Postgres
+  additionalArgs: []
+  # -- Extra volumes for the Pod.
+  # @default -- []
+  # @section -- Postgres
+  additionalVolumes: []
+  # -- Extra volume mounts for the container.
+  # @default -- []
+  # @section -- Postgres
+  additionalVolumeMounts: []
+  # -- Extra environment variables for the container.
+  # @default -- []
+  # @section -- Postgres
+  extraEnv: []
+  serviceAccount:
+    # -- Create a ServiceAccount.
+    # @default -- true
+    # @section -- Postgres
+    create: true
+    # -- Annotations to add to the ServiceAccount.
+    # @default -- {}
+    # @section -- Postgres
+    annotations: {}
+    # -- Name of the ServiceAccount. When empty and `create` is true, the chart generates one.
+    # @default -- null
+    # @section -- Postgres
+    name:
+# -- signoz-otel-gateway subchart values. Configurable with the licensed version of SigNoz.
+# @section -- Otel Gateway Settings
+signoz-otel-gateway:
+  enabled: false
+  # @ignored
+  replicaCount: 1
+  # -- Deployment strategy.
+  # @section -- signoz-otel-gateway
+  # @default -- "RollingUpdate"
+  strategy: ""
+  # @ignored
+  resources:
+    requests:
+      cpu: 2500m
+      memory: 2500Mi
+      # @ignored
+      # config:
+    # exporters:
+    #   signozkafka:
+    #     brokers:
+    #     # replace with the correct address based on the release name
+    #     # - redpanda-0.redpanda.redpanda.svc.cluster.local:9093
+    #     # - redpanda-1.redpanda.redpanda.svc.cluster.local:9093
+    #     # - redpanda-2.redpanda.redpanda.svc.cluster.local:9093
+    #     producer:
+    #       compression: lz4
+    #       max_message_bytes: 209715200
+    #     protocol_version: 2.0.0
+    # extensions:
+    #   health_check:
+    #     endpoint: 0.0.0.0:13133
+    #     path: /healthz
+    #   signozadminapi:
+    #     cache:
+    #       extension: signozcache
+    #     endpoint: 0.0.0.0:8001
+    #     limiter:
+    #       policy: postgres
+    #     storage:
+    #       extension: signozstorage
+    #   signozcache:
+    #     strategy: ${env:OTELGATEWAY_CACHE_STRATEGY}
+    #     uri:
+    #       database: ${env:OTELGATEWAY_REDIS_DATABASE}
+    #       host: ${env:OTELGATEWAY_REDIS_HOST}
+    #       port: ${env:OTELGATEWAY_REDIS_PORT}
+    #   signozkeyauth:
+    #     cache:
+    #       extension: signozcache
+    #     headers:
+    #       - signoz-access-token
+    #       - authorization
+    #       - signoz-ingestion-key
+    #       - x-amz-firehose-access-key
+    #     storage:
+    #       extension: signozstorage
+    #   signozstorage:
+    #     strategy: ${env:OTELGATEWAY_STORAGE_STRATEGY}
+    #     uri:
+    #       database: ${env:OTELGATEWAY_POSTGRES_DATABASE}
+    #       host: ${env:OTELGATEWAY_POSTGRES_HOST}
+    #       password: ${env:OTELGATEWAY_POSTGRES_PASSWORD}
+    #       port: ${env:OTELGATEWAY_POSTGRES_PORT}
+    #       user: ${env:OTELGATEWAY_POSTGRES_USER}
+    #   zpages:
+    #     endpoint: :55679
+    # processors:
+    #   batch:
+    #     metadata_keys:
+    #       - signoz-workspace-name
+    #     send_batch_max_size: 25000
+    #     send_batch_size: 20000
+    #     timeout: 10s
+    #   signozlimiter/postgres:
+    #     cache:
+    #       extension: signozcache
+    #     policy: postgres
+    #     storage:
+    #       extension: signozstorage
+    # receivers:
+    #   otlp:
+    #     protocols:
+    #       grpc:
+    #         auth:
+    #           authenticator: signozkeyauth
+    #         endpoint: 0.0.0.0:4317
+    #         max_recv_msg_size_mib: 16
+    #       http:
+    #         auth:
+    #           authenticator: signozkeyauth
+    #         cors:
+    #           allowed_origins:
+    #             - '*'
+    #         endpoint: 0.0.0.0:4318
+    #   signozhttplog/heroku:
+    #     auth:
+    #       authenticator: signozkeyauth
+    #     endpoint: 0.0.0.0:8081
+    #     source: heroku
+    #   signozhttplog/json:
+    #     auth:
+    #       authenticator: signozkeyauth
+    #     endpoint: 0.0.0.0:8082
+    #     source: json
+    #   signozawsfirehose/cwmetrics:
+    #     auth:
+    #       authenticator: signozkeyauth
+    #     endpoint: 0.0.0.0:8084
+    #     record_type: cwmetrics
+    #   signozawsfirehose/cwlogs:
+    #     auth:
+    #       authenticator: signozkeyauth
+    #     endpoint: 0.0.0.0:8085
+    #     record_type: cwlogs
+    #   signozawsfirehose/otlp_v1:
+    #     auth:
+    #       authenticator: signozkeyauth
+    #     endpoint: 0.0.0.0:8086
+    #     record_type: otlp_v1
+    # service:
+    #   extensions:
+    #     - signozstorage
+    #     - signozcache
+    #     - zpages
+    #     - signozkeyauth
+    #     - health_check
+    #     - signozadminapi
+    #   pipelines:
+    #     logs:
+    #       exporters:
+    #         - signozkafka
+    #       processors:
+    #         # replace with signozlimiter/redis if redis is used as cache backend
+    #         - signozlimiter/postgres
+    #         - batch
+    #       receivers:
+    #         - otlp
+    #         - signozhttplog/heroku
+    #         - signozhttplog/json
+    #         - signozawsfirehose/cwlogs
+    #     metrics:
+    #       exporters:
+    #         - signozkafka
+    #       processors:
+    #         # replace with signozlimiter/redis if redis is used as cache backend
+    #         - signozlimiter/postgres
+    #         - batch
+    #       receivers:
+    #         - otlp
+    #         - signozawsfirehose/cwmetrics
+    #         - signozawsfirehose/otlp_v1
+    #     traces:
+    #       exporters:
+    #         - signozkafka
+    #       processors:
+    #         # replace with signozlimiter/redis if redis is used as cache backend
+    #         - signozlimiter/postgres
+    #         - batch
+    #       receivers:
+    #         - otlp
+  # @ignored
+  env:
+    cache_strategy: "off"
+    storage_strategy: postgres
+    # postgres_database:
+    #   valueFrom:
+    #     secretKeyRef:
+    #       key: database
+    #       name: postgres-secret-otelgateway
+    # postgres_host:
+    #   valueFrom:
+    #     secretKeyRef:
+    #       key: host
+    #       name: postgres-secret-otelgateway
+    # postgres_password:
+    #   valueFrom:
+    #     secretKeyRef:
+    #       key: password
+    #       name: postgres-secret-otelgateway
+    # postgres_port:
+    #   valueFrom:
+    #     secretKeyRef:
+    #       key: port
+    #       name: postgres-secret-otelgateway
+    # postgres_user:
+    #   valueFrom:
+    #     secretKeyRef:
+    #       key: username
+    #       name: postgres-secret-otelgateway
+  # @ignored
+  fullnameOverride: opentelemetry-gateway
+  # @ignored
+  ingress: []
+  # @ignored
+  service:
+    annotations: {}
+    ports:
+      otlp:
+        containerPort: 4317
+        enabled: true
+        protocol: TCP
+        servicePort: 4317
+      otlp-grpc:
+        enabled: false
+      aws-cwmetrics:
+        enabled: true
+        containerPort: 8084
+        servicePort: 8084
+        protocol: TCP
+      aws-cwlogs:
+        enabled: true
+        containerPort: 8085
+        servicePort: 8085
+        protocol: TCP
+      aws-otlp:
+        enabled: true
+        containerPort: 8086
+        servicePort: 8086
+        protocol: TCP
+    type: NodePort
+# -- redpanda subchart values. Configurable with the licensed version of SigNoz.
+# @section -- Redpanda Settings
+redpanda:
+  enabled: false
+  # @ignored
+  fullnameOverride: redpanda
+  # @ignored
+  config:
+    cluster:
+      auto_create_topics_enabled: true
+      default_topic_partitions: 3
+      delete_retention_ms: 21600000
+    tunable:
+      kafka_batch_max_bytes: 209715200
+      kafka_request_max_bytes: 209715200
+  # @ignored
+  rbac:
+    enabled: false
+  # @ignored
+  resources:
+    cpu:
+      cores: 7
+    memory:
+      container:
+        max: 28Gi
+  # @ignored
+  serviceAccount:
+    create: false
+  # @ignored
+  statefulset:
+    podTemplate:
+      annotations:
+        signoz.io/path: /public_metrics
+        signoz.io/port: "9644"
+        signoz.io/scrape: "true"
+    replicas: 3
+    terminationGracePeriodSeconds: 180
+  # @ignored
+  storage:
+    persistentVolume:
+      size: 100Gi
+      storageClass: null
+  # @ignored
+  tls:
+    certs:
+      external:
+        caEnabled: false
+    enabled: false

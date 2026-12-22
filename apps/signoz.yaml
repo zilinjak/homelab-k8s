@@ -1,0 +1,80 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: signoz
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: "https://github.com/zilinjak/homelab-k8s.git"
+    targetRevision: HEAD
+    path: helm/signoz
+    helm:
+      values: |
+        global:
+          storageClass: longhorn-static
+
+        clickhouse:
+          layout:
+            shardsCount: 1
+            replicasCount: 1
+          persistence:
+            size: 20Gi
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              memory: 1536Mi
+
+        keeper:
+          replicaCount: 1
+          persistence:
+            size: 2Gi
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+
+        signoz:
+          replicaCount: 1
+          persistence:
+            size: 1Gi
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          ingress:
+            enabled: true
+            className: nginx
+            hosts:
+              - host: signoz.internal.zilinek.fun
+                paths:
+                  - path: /
+                    pathType: Prefix
+
+        otelCollector:
+          replicaCount: 1
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true

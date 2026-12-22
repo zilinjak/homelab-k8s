@@ -1,0 +1,11 @@
+# Patterns to ignore when building packages.
+/tests/
+/ci/
+/UPGRADING.md
+.git/
+.gitignore
+*.swp
+*.bak
+*.tmp
+*~
+.DS_Store

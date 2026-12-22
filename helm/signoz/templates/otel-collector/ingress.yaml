@@ -1,0 +1,8 @@
+{{- if .Values.otelCollector.ingress.enabled }}
+{{- $args := dict "name" (include "otelCollector.fullname" .) }}
+{{- $_ := set $args "namespace" (include "signoz.namespace" .) }}
+{{- $_ := set $args "labels" (include "otelCollector.labels" . | fromYaml) }}
+{{- $_ := set $args "ingress" .Values.otelCollector.ingress }}
+{{- $_ := set $args "port" (dig "otlp-http" "servicePort" "" .Values.otelCollector.ports) }}
+{{- include "signoz.lib.ingress" $args }}
+{{- end }}
