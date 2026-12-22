@@ -12,6 +12,12 @@ spec:
     helm:
       values: |
         empty: true
+        resources:
+          requests:
+            cpu: 5m
+            memory: 16Mi
+          limits:
+            memory: 16Mi
   destination:
     server: "https://kubernetes.default.svc"
     namespace: fe-blog

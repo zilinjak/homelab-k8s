@@ -22,10 +22,11 @@ spec:
             size: 20Gi
           resources:
             requests:
-              cpu: 200m
-              memory: 512Mi
+              cpu: 300m
+              memory: 1536Mi
+            # ClickHouse caps itself at 90% of this limit
             limits:
-              memory: 2Gi
+              memory: 1536Mi
           settings:
             background_pool_size: 4
             # must stay below background_pool_size * 2, or ClickHouse refuses to start
@@ -49,8 +50,8 @@ spec:
             size: 2Gi
           resources:
             requests:
-              cpu: 50m
-              memory: 128Mi
+              cpu: 25m
+              memory: 256Mi
             limits:
               memory: 256Mi
 
@@ -60,10 +61,10 @@ spec:
             size: 1Gi
           resources:
             requests:
-              cpu: 100m
-              memory: 256Mi
+              cpu: 25m
+              memory: 160Mi
             limits:
-              memory: 512Mi
+              memory: 160Mi
           ingress:
             enabled: true
             className: nginx
@@ -77,10 +78,10 @@ spec:
           replicaCount: 1
           resources:
             requests:
-              cpu: 100m
-              memory: 128Mi
+              cpu: 30m
+              memory: 192Mi
             limits:
-              memory: 256Mi
+              memory: 192Mi
           ingress:
             enabled: true
             className: nginx

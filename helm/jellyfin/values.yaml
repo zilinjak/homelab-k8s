@@ -46,7 +46,7 @@ publicIngress:
 # The first library scan (ffprobe on every file) was OOMKilled at 1Gi.
 resources:
   requests:
-    cpu: 500m
-    memory: 1Gi
+    cpu: 250m
+    memory: 512Mi
   limits:
-    memory: 3Gi
+    memory: 2Gi

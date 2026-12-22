@@ -6,6 +6,12 @@
 logLevel: info
 dryRun: true
 interval: 3m
+resources:
+  requests:
+    cpu: 10m
+    memory: 64Mi
+  limits:
+    memory: 64Mi
 
 # Cloudflare configuration
 # Note: Create a secret manually named 'cloudflare-api-key' with keys 'apiKey' and 'email'

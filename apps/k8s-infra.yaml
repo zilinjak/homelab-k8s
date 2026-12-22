@@ -39,18 +39,18 @@ spec:
         otelAgent:
           resources:
             requests:
-              cpu: 100m
-              memory: 128Mi
+              cpu: 50m
+              memory: 256Mi
             limits:
-              memory: 384Mi
+              memory: 256Mi
 
         otelDeployment:
           resources:
             requests:
-              cpu: 50m
-              memory: 64Mi
+              cpu: 10m
+              memory: 96Mi
             limits:
-              memory: 256Mi
+              memory: 96Mi
 
   destination:
     server: https://kubernetes.default.svc

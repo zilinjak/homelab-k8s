@@ -15,10 +15,10 @@ transmission:
     host: transmission.local
   resources:
     requests:
-      cpu: 100m
-      memory: 256Mi
+      cpu: 25m
+      memory: 64Mi
     limits:
-      memory: 1Gi
+      memory: 400Mi
 
 filebrowser:
   image: filebrowser/filebrowser:latest
@@ -33,7 +33,7 @@ filebrowser:
     passwordHash: ""
   resources:
     requests:
-      cpu: 50m
-      memory: 64Mi
+      cpu: 10m
+      memory: 32Mi
     limits:
-      memory: 256Mi
+      memory: 32Mi

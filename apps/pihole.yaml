@@ -29,7 +29,12 @@ spec:
           type: LoadBalancer
           loadBalancerIP: 192.168.0.242
         maxUnavailable: 0
-        
+        resources:
+          requests:
+            cpu: 25m
+            memory: 96Mi
+          limits:
+            memory: 96Mi
 
   destination:
     server: https://kubernetes.default.svc

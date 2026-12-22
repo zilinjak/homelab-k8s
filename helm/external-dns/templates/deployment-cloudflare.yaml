@@ -18,6 +18,8 @@ spec:
       containers:
       - name: external-dns
         image: registry.k8s.io/external-dns/external-dns:v0.24.0
+        resources:
+          {{- toYaml .Values.resources | nindent 10 }}
         env:
         - name: CF_API_KEY
           valueFrom:
