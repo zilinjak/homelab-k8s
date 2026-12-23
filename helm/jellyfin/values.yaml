@@ -8,7 +8,7 @@ timezone: Europe/Prague
 
 # Jellyfin's own database, metadata and images.
 config:
-  storageClassName: longhorn-static
+  storageClassName: local-path
   size: 20Gi
 
 # Transcodes and image cache; safe to lose on restart.

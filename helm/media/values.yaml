@@ -7,9 +7,9 @@ media:
 
 transmission:
   image: ghcr.io/linuxserver/transmission:latest
-  # Settings, resume data and .torrent files. Also inherited from the old StatefulSet.
+  # Settings, resume data and .torrent files. Created by hand on local-path, not by this chart.
   config:
-    existingClaim: transmission-config-plex-media-server-0
+    existingClaim: transmission-config
   ingress:
     className: nginx
     host: transmission.local

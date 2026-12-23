@@ -10,13 +10,12 @@ Jellyfin (`helm/jellyfin`) reads the same volume.
 
 This used to be the upstream Plex chart (`plex-media-server`) with Transmission and Filebrowser
 bolted on as sidecars in the Plex StatefulSet. Plex was replaced by Jellyfin and the StatefulSet
-was split into Deployments. Two things survive from that era and are deliberately **not**
-managed by this chart:
+was split into Deployments. Two PVCs are deliberately **not** managed by this chart:
 
-| PVC                                        | Used by                     |
-|--------------------------------------------|-----------------------------|
-| `pms-config-plex-media-server-0` (700Gi)   | media library, all services |
-| `transmission-config-plex-media-server-0`  | transmission settings/state |
+| PVC                                                  | Used by                     |
+|------------------------------------------------------|-----------------------------|
+| `pms-config-plex-media-server-0` (700Gi, Longhorn)   | media library, all services |
+| `transmission-config` (local-path)                   | transmission settings/state |
 
 They live in the `plex-media-server` namespace, which is also kept: moving a Longhorn volume to
 another namespace means re-binding the PV by hand. The ArgoCD Application is still called
