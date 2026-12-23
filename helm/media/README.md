@@ -10,27 +10,27 @@ Jellyfin (`helm/jellyfin`) reads the same volume.
 
 This used to be the upstream Plex chart (`plex-media-server`) with Transmission and Filebrowser
 bolted on as sidecars in the Plex StatefulSet. Plex was replaced by Jellyfin and the StatefulSet
-was split into Deployments. One PVC survives from that era and is deliberately **not** managed
-by this chart:
+was split into Deployments. The library later moved from a Longhorn volume
+(`pms-config-plex-media-server-0`) to local-path.
 
-| PVC                                                  | Used by                     |
-|------------------------------------------------------|-----------------------------|
-| `pms-config-plex-media-server-0` (700Gi, Longhorn)   | media library, all services |
+## Volumes
 
-Transmission's settings and state live in the `transmission-config` PVC (local-path), which this
-chart creates.
+Both PVCs are created by this chart, on local-path:
 
-The chart also creates `media-library` (700Gi, local-path), the library's new home. It is unused
-until the data has been moved off the Longhorn PVC above; ArgoCD is told never to prune or delete it.
+| PVC                   | Size  | Used by                                                  |
+|-----------------------|-------|----------------------------------------------------------|
+| `media-library`       | 700Gi | media library: transmission, filebrowser, jellyfin       |
+| `transmission-config` | 1Gi   | Transmission's settings, resume data and .torrent files  |
 
-The media PVC lives in the `plex-media-server` namespace, which is also kept: moving a Longhorn volume to
-another namespace means re-binding the PV by hand. The ArgoCD Application is still called
-`plex-media-server` for the same reason (`apps/plex.yaml`).
+ArgoCD is told never to prune or delete `media-library`.
+
+The namespace and the ArgoCD Application are still called `plex-media-server` (`apps/plex.yaml`):
+renaming either means re-binding the PVs by hand.
 
 ## Co-location
 
-The media volume is ReadWriteOnce. `transmission` is the anchor; `filebrowser` and `jellyfin`
-use a required pod affinity on `app.kubernetes.io/name=transmission`.
+The media volume is ReadWriteOnce and local to one node. `filebrowser` uses a required pod
+affinity on `app.kubernetes.io/name=transmission`.
 
 ## Filebrowser credentials
 

@@ -73,7 +73,7 @@ spec:
       volumes:
         - name: media
           persistentVolumeClaim:
-            claimName: {{ .Values.media.existingClaim }}
+            claimName: media-library
         - name: config
           persistentVolumeClaim:
             claimName: transmission-config

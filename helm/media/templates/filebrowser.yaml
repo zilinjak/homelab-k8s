@@ -63,7 +63,7 @@ spec:
       volumes:
         - name: media
           persistentVolumeClaim:
-            claimName: {{ .Values.media.existingClaim }}
+            claimName: media-library
         - name: state
           emptyDir: {}
 ---

@@ -1,11 +1,7 @@
 timezone: Europe/Prague
 
-# Shared media library. The PVC keeps the name it got from the old Plex StatefulSet;
-# it is not managed by this chart and must exist before deploying.
+# Shared media library, PVC is named media-library. Jellyfin (helm/jellyfin) reads it too.
 media:
-  existingClaim: pms-config-plex-media-server-0
-  # New home of the library, PVC is named media-library. Nothing mounts it until the
-  # data has been moved over from existingClaim.
   library:
     storageClassName: local-path
     size: 700Gi
