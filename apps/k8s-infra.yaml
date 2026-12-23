@@ -22,7 +22,6 @@ spec:
               enabled: true
               namespaces:
                 - kube-system
-                - longhorn
                 - monitoring
           hostMetrics:
             enabled: true
