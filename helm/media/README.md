@@ -20,6 +20,9 @@ by this chart:
 Transmission's settings and state live in the `transmission-config` PVC (local-path), which this
 chart creates.
 
+The chart also creates `media-library` (700Gi, local-path), the library's new home. It is unused
+until the data has been moved off the Longhorn PVC above; ArgoCD is told never to prune or delete it.
+
 The media PVC lives in the `plex-media-server` namespace, which is also kept: moving a Longhorn volume to
 another namespace means re-binding the PV by hand. The ArgoCD Application is still called
 `plex-media-server` for the same reason (`apps/plex.yaml`).

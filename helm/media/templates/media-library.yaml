@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-library
+  annotations:
+    # Never let ArgoCD delete the library, even if this template is removed or the app is deleted.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.media.library.storageClassName }}
+  resources:
+    requests:
+      storage: {{ .Values.media.library.size }}

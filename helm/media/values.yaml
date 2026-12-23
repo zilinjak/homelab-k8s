@@ -4,6 +4,11 @@ timezone: Europe/Prague
 # it is not managed by this chart and must exist before deploying.
 media:
   existingClaim: pms-config-plex-media-server-0
+  # New home of the library, PVC is named media-library. Nothing mounts it until the
+  # data has been moved over from existingClaim.
+  library:
+    storageClassName: local-path
+    size: 700Gi
 
 transmission:
   image: ghcr.io/linuxserver/transmission:latest
