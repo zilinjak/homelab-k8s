@@ -1,3 +1,17 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: transmission-config
+  labels:
+    app.kubernetes.io/name: transmission
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: {{ .Values.transmission.config.storageClassName }}
+  resources:
+    requests:
+      storage: {{ .Values.transmission.config.size }}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -62,7 +76,7 @@ spec:
             claimName: {{ .Values.media.existingClaim }}
         - name: config
           persistentVolumeClaim:
-            claimName: {{ .Values.transmission.config.existingClaim }}
+            claimName: transmission-config
         - name: watch
           emptyDir: {}
 ---

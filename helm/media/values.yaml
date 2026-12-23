@@ -7,9 +7,10 @@ media:
 
 transmission:
   image: ghcr.io/linuxserver/transmission:latest
-  # Settings, resume data and .torrent files. Created by hand on local-path, not by this chart.
+  # Settings, resume data and .torrent files. PVC is named transmission-config.
   config:
-    existingClaim: transmission-config
+    storageClassName: local-path
+    size: 1Gi
   ingress:
     className: nginx
     host: transmission.local
