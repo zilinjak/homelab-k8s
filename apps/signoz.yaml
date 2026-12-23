@@ -12,7 +12,7 @@ spec:
     helm:
       values: |
         global:
-          storageClass: longhorn-static
+          storageClass: local-path
 
         clickhouse:
           layout:
