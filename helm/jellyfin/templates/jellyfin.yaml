@@ -36,13 +36,15 @@ spec:
     spec:
       automountServiceAccountToken: false
       terminationGracePeriodSeconds: 60
+      {{- with .Values.media.colocateWith }}
       affinity:
         podAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - labelSelector:
                 matchLabels:
-                  app.kubernetes.io/name: {{ .Values.media.colocateWith }}
+                  app.kubernetes.io/name: {{ . }}
               topologyKey: kubernetes.io/hostname
+      {{- end }}
       containers:
         - name: jellyfin
           image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}

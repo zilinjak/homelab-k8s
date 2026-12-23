@@ -1,12 +1,12 @@
 # Jellyfin
 
-Runs in the `plex-media-server` namespace and reads the shared media volume
-(`pms-config-plex-media-server-0`). The volume and namespace keep their historical names from
-Plex, which has been retired; the volume is now written to by Transmission (`helm/media`).
+Runs in the `plex-media-server` namespace and reads the shared media volume (`media-library`,
+local-path), which is created by `helm/media` and written to by Transmission. The namespace keeps
+its historical name from Plex, which has been retired.
 
 - UI: `http://jellyfin.internal.zilinek.fun` / `https://jellyfin.zilinek.cloud`
-- The media volume is ReadWriteOnce, so a required pod affinity keeps Jellyfin on the same node
-  as the `transmission` pod (`media.colocateWith`).
+- The media volume is a local-path volume, which pins Jellyfin to the node holding it.
+  `media.colocateWith` can add a required pod affinity for storage that needs one.
 - The library is mounted **read-only**; Jellyfin's database, metadata and images live in the
   separate `jellyfin-config` PVC. `/cache` (transcodes) is an emptyDir.
 

@@ -16,10 +16,11 @@ cache:
   sizeLimit: 20Gi
 
 media:
-  # Historical name, created by the old Plex StatefulSet; now shared with helm/media.
-  existingClaim: pms-config-plex-media-server-0
-  # ReadWriteOnce storage: schedule on the node where this pod (from helm/media) holds the volume.
-  colocateWith: transmission
+  # Created by helm/media and shared with it.
+  existingClaim: media-library
+  # Optional required pod affinity on app.kubernetes.io/name=<value>. Not needed with
+  # local-path: the volume itself pins the pod to its node.
+  colocateWith: ""
   # Transmission/filebrowser manage the files, Jellyfin only reads them.
   readOnly: true
   # Each entry is mounted from the media volume at /media/<name>.
