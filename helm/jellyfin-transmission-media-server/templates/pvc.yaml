@@ -9,7 +9,7 @@ spec:
   resources:
     requests:
       storage: {{ .Values.downloadSpaceSize }}
-  storageClassName: longhorn
+  storageClassName: local-path
 ---
 kind: PersistentVolumeClaim
 apiVersion: v1
@@ -21,7 +21,7 @@ spec:
   resources:
     requests:
       storage: 1Gi
-  storageClassName: longhorn
+  storageClassName: local-path
 ---
 kind: PersistentVolumeClaim
 apiVersion: v1
@@ -33,7 +33,7 @@ spec:
   resources:
     requests:
       storage: 100Mi
-  storageClassName: longhorn
+  storageClassName: local-path
 ---
 kind: PersistentVolumeClaim
 apiVersion: v1
@@ -45,4 +45,4 @@ spec:
   resources:
     requests:
       storage: 1Gi
-  storageClassName: longhorn
+  storageClassName: local-path

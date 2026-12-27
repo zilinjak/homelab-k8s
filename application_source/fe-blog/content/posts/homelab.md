@@ -44,8 +44,7 @@ The links are clickable 👀 with more about the topic.
 | **Projects**      | Jellyfin media server (replaced Plex)                                                                         | ✅          |
 | **Projects**      | Torrent server                                                                                                | ✅          |
 | **Projects**      | PiHole + DNS configuration                                                                                    | ✅          |
-| **Projects**      | Longhorn storage system                                                                                       | ✅          |
-| **Projects**      | Longhorn multi-node deep dive                                                                                 | ❌          |
+| **Projects**      | Storage on k3s local-path (replaced Longhorn)                                                                 | ✅          |
 | **Projects**      | Documentation application                                                                                     | ❌          |
 | **Projects**      | Cloud K6 load testing                                                                                         | ❌          |
 | **Projects**      | Performance benchmarks 📈                                                                                     | ❌          |

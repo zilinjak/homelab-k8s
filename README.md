@@ -32,3 +32,6 @@ I have decided to create a homelab, mainly to improve my skills in k8s and knowl
 
 ### Ingress
 Initially we wanted to use the `cloudflared` ingress controller, but after a while I have decided that I want to learn how to properly route the data via public internet, DNS and Ingress Nginx controller. Hence we are now using the `ingress-nginx` controller.
+
+### Storage
+All volumes use the `local-path` StorageClass that ships with k3s; data lives on the node under `/var/lib/rancher/k3s/storage`. Longhorn was used before and has been removed. `local-path` PVs are created with reclaim policy `Delete`, so the ones holding data (SigNoz, Jellyfin, Transmission, media library) were patched to `Retain`.
