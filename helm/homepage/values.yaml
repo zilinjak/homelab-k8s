@@ -78,9 +78,6 @@ widgets:
       timezone: Europe/Prague
       units: metric
       cache: 15
-  - search:
-      provider: duckduckgo
-      target: _blank
 
 customCss: |
   #page_wrapper {
