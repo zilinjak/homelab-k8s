@@ -57,8 +57,9 @@ widgets:
       provider: duckduckgo
       target: _blank
 
-# `namespace` + `app` (app.kubernetes.io/name) or `podSelector` link a service to its
-# pods, which adds the pod status and CPU/memory usage to the tile.
+# `namespace` + `app` link a service to its pods (label app.kubernetes.io/name), which adds
+# the pod status and CPU/memory usage to the tile. `podSelector` overrides the label
+# selector, but `app` still has to be set for the status to show.
 services:
   - Public:
       - Jellyfin:
@@ -78,6 +79,7 @@ services:
           href: https://httpbin.zilinek.cloud
           description: HTTP request and response testing
           namespace: test-app
+          app: httpbin
           podSelector: app=httpbin
   - Media:
       - Jellyfin (internal):
@@ -110,6 +112,7 @@ services:
           href: http://signoz.internal.zilinek.fun
           description: Logs, traces and metrics
           namespace: monitoring
+          app: signoz
           podSelector: statefulset.kubernetes.io/pod-name=signoz-0
       - Pi-hole:
           icon: pi-hole.png
