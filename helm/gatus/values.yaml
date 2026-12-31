@@ -1,0 +1,154 @@
+gatus:
+  fullnameOverride: gatus
+
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 64Mi
+
+  ingress:
+    enabled: true
+    ingressClassName: nginx-external
+    annotations:
+      cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts:
+      - status.zilinek.cloud
+    tls:
+      - secretName: gatus-tls-zilinek-cloud
+        hosts:
+          - status.zilinek.cloud
+
+  # Secret is created manually (not in git), copied from postgres/postgres-credentials
+  # with keys: POSTGRES_DB, USERDB_USER, USERDB_PASSWORD
+  env:
+    POSTGRES_DB:
+      valueFrom:
+        secretKeyRef:
+          name: postgres-credentials
+          key: POSTGRES_DB
+    POSTGRES_USER:
+      valueFrom:
+        secretKeyRef:
+          name: postgres-credentials
+          key: USERDB_USER
+    POSTGRES_PASSWORD:
+      valueFrom:
+        secretKeyRef:
+          name: postgres-credentials
+          key: USERDB_PASSWORD
+
+  config:
+    storage:
+      type: postgres
+      path: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres.postgres.svc.cluster.local:5432/${POSTGRES_DB}?sslmode=disable"
+
+    ui:
+      title: Status | zilinek.cloud
+      header: Homelab status
+      description: Health of services running in the zilinek.cloud homelab
+      buttons:
+        - name: Blog
+          link: https://zilinek.cloud
+        - name: Jellyfin
+          link: https://jellyfin.zilinek.cloud
+        - name: ArgoCD
+          link: http://argocd.internal.zilinek.fun
+        - name: SigNoz
+          link: http://signoz.internal.zilinek.fun
+        - name: Pi-hole
+          link: http://pihole.internal.zilinek.fun
+        - name: Transmission
+          link: http://transmission.internal.zilinek.fun
+        - name: Filebrowser
+          link: http://filebrowser.internal.zilinek.fun
+
+    endpoints:
+      - name: Blog
+        group: public
+        url: https://zilinek.cloud
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 72h"
+      - name: Jellyfin
+        group: public
+        url: https://jellyfin.zilinek.cloud/health
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 72h"
+      - name: Httpbin
+        group: public
+        url: https://httpbin.zilinek.cloud/get
+        interval: 1m
+        conditions:
+          - "[STATUS] == 200"
+          - "[CERTIFICATE_EXPIRATION] > 72h"
+
+      # *.internal.zilinek.fun only resolves through Pi-hole, which the cluster
+      # DNS does not use, so these endpoints query it directly.
+      - name: Jellyfin
+        group: media
+        url: http://jellyfin.internal.zilinek.fun/health
+        interval: 1m
+        client:
+          dns-resolver: udp://192.168.0.242:53
+        conditions:
+          - "[STATUS] == 200"
+      - name: Transmission
+        group: media
+        url: http://transmission.internal.zilinek.fun/transmission/web/
+        interval: 1m
+        client:
+          dns-resolver: udp://192.168.0.242:53
+        conditions:
+          - "[STATUS] == 200"
+      - name: Filebrowser
+        group: media
+        url: http://filebrowser.internal.zilinek.fun/health
+        interval: 1m
+        client:
+          dns-resolver: udp://192.168.0.242:53
+        conditions:
+          - "[STATUS] == 200"
+      - name: ArgoCD
+        group: infrastructure
+        url: http://argocd.internal.zilinek.fun/healthz
+        interval: 1m
+        client:
+          dns-resolver: udp://192.168.0.242:53
+        conditions:
+          - "[STATUS] == 200"
+      - name: SigNoz
+        group: infrastructure
+        url: http://signoz.internal.zilinek.fun/api/v1/health
+        interval: 1m
+        client:
+          dns-resolver: udp://192.168.0.242:53
+        conditions:
+          - "[STATUS] == 200"
+      - name: Pi-hole
+        group: infrastructure
+        url: http://pihole.internal.zilinek.fun/admin/
+        interval: 1m
+        client:
+          dns-resolver: udp://192.168.0.242:53
+        conditions:
+          - "[STATUS] == 200"
+      - name: Pi-hole DNS
+        group: infrastructure
+        url: 192.168.0.242
+        interval: 1m
+        dns:
+          query-name: zilinek.cloud
+          query-type: A
+        conditions:
+          - "[DNS_RCODE] == NOERROR"
+      - name: PostgreSQL
+        group: infrastructure
+        url: tcp://postgres.postgres.svc.cluster.local:5432
+        interval: 1m
+        conditions:
+          - "[CONNECTED] == true"
