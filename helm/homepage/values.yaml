@@ -14,7 +14,7 @@ resources:
     cpu: 10m
     memory: 96Mi
   limits:
-    memory: 96Mi
+    memory: 256Mi
 
 # Services are discovered from resources annotated with gethomepage.dev/enabled: "true",
 # on top of the static list in `services` below.
