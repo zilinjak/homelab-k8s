@@ -12,9 +12,9 @@ ingress:
 resources:
   requests:
     cpu: 10m
-    memory: 96Mi
+    memory: 200Mi
   limits:
-    memory: 256Mi
+    memory: 200Mi
 
 # Services are discovered from resources annotated with gethomepage.dev/enabled: "true",
 # on top of the static list in `services` below.
