@@ -1,0 +1,125 @@
+image:
+  repository: ghcr.io/gethomepage/homepage
+  tag: v2.11.0
+  pullPolicy: IfNotPresent
+
+ingress:
+  className: nginx-external
+  host: zilinek.cloud
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 96Mi
+  limits:
+    memory: 96Mi
+
+# Services are discovered from resources annotated with gethomepage.dev/enabled: "true",
+# on top of the static list in `services` below.
+discovery:
+  ingress: true
+  # Needs the Gateway API CRDs in the cluster; enable when migrating to HTTPRoutes.
+  gateway: false
+
+settings:
+  title: zilinek.cloud
+  description: Services running in the zilinek.cloud homelab
+  theme: dark
+  color: slate
+  headerStyle: clean
+  statusStyle: dot
+  hideVersion: true
+  # A list rather than a map so the group order survives Helm's key sorting.
+  layout:
+    - Public:
+        style: row
+        columns: 3
+    - Media:
+        style: row
+        columns: 3
+    - Infrastructure:
+        style: row
+        columns: 3
+
+widgets:
+  - kubernetes:
+      cluster:
+        show: true
+        cpu: true
+        memory: true
+        showLabel: true
+        label: homelab
+      nodes:
+        show: false
+  - search:
+      provider: duckduckgo
+      target: _blank
+
+# `namespace` + `app` (app.kubernetes.io/name) or `podSelector` link a service to its
+# pods, which adds the pod status and CPU/memory usage to the tile.
+services:
+  - Public:
+      - Jellyfin:
+          icon: jellyfin.png
+          href: https://jellyfin.zilinek.cloud
+          description: Media server
+          namespace: plex-media-server
+          app: jellyfin
+      - Status:
+          icon: gatus.png
+          href: https://status.zilinek.cloud
+          description: Health of the homelab services
+          namespace: gatus
+          app: gatus
+      - Httpbin:
+          icon: mdi-api
+          href: https://httpbin.zilinek.cloud
+          description: HTTP request and response testing
+          namespace: test-app
+          podSelector: app=httpbin
+  - Media:
+      - Jellyfin (internal):
+          icon: jellyfin.png
+          href: http://jellyfin.internal.zilinek.fun
+          description: Media server on the home network
+          namespace: plex-media-server
+          app: jellyfin
+      - Transmission:
+          icon: transmission.png
+          href: http://transmission.internal.zilinek.fun
+          description: Torrent client
+          namespace: plex-media-server
+          app: transmission
+      - Filebrowser:
+          icon: filebrowser.png
+          href: http://filebrowser.internal.zilinek.fun
+          description: Media library files
+          namespace: plex-media-server
+          app: filebrowser
+  - Infrastructure:
+      - ArgoCD:
+          icon: argo-cd.png
+          href: http://argocd.internal.zilinek.fun
+          description: GitOps deployments
+          namespace: argocd
+          app: argocd-server
+      - SigNoz:
+          icon: signoz.png
+          href: http://signoz.internal.zilinek.fun
+          description: Logs, traces and metrics
+          namespace: monitoring
+          podSelector: statefulset.kubernetes.io/pod-name=signoz-0
+      - Pi-hole:
+          icon: pi-hole.png
+          href: http://pihole.internal.zilinek.fun
+          description: DNS and ad blocking
+          namespace: pihole
+          app: pihole
+
+bookmarks:
+  - Links:
+      - GitHub:
+          - abbr: GH
+            href: https://github.com/zilinjak/homelab-k8s

@@ -49,7 +49,7 @@ gatus:
       header: Homelab status
       description: Health of services running in the zilinek.cloud homelab
       buttons:
-        - name: Blog
+        - name: Homepage
           link: https://zilinek.cloud
         - name: Jellyfin
           link: https://jellyfin.zilinek.cloud
@@ -65,7 +65,7 @@ gatus:
           link: http://filebrowser.internal.zilinek.fun
 
     endpoints:
-      - name: Blog
+      - name: Homepage
         group: public
         url: https://zilinek.cloud
         interval: 1m
