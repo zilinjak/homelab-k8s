@@ -1,0 +1,10 @@
+apiVersion: v2
+name: postgres
+description: PostgreSQL for the homelab (wraps groundhog2k/postgres)
+type: application
+version: 0.1.0
+appVersion: "19"
+dependencies:
+  - name: postgres
+    version: 1.6.10
+    repository: https://groundhog2k.github.io/helm-charts/

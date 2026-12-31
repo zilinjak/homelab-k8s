@@ -1,0 +1,38 @@
+postgres:
+  fullnameOverride: postgres
+
+  image:
+    tag: "19"
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      memory: 384Mi
+
+  storage:
+    className: local-path
+    requestedSize: 5Gi
+
+  # Secret is created manually (not in git) with keys:
+  # POSTGRES_PASSWORD, POSTGRES_DB, USERDB_USER, USERDB_PASSWORD
+  settings:
+    existingSecret: postgres-credentials
+    superuserPassword:
+      secretKey: POSTGRES_PASSWORD
+
+  userDatabase:
+    existingSecret: postgres-credentials
+    name:
+      secretKey: POSTGRES_DB
+    user:
+      secretKey: USERDB_USER
+    password:
+      secretKey: USERDB_PASSWORD
+
+  args:
+    - -c
+    - shared_buffers=64MB
+    - -c
+    - max_connections=30
