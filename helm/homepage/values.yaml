@@ -97,6 +97,7 @@ customCss: |
   }
 
   #information-widgets {
+    width: calc(100% - 4rem);
     align-items: center;
     padding: 1.5rem 0.75rem 1.25rem;
     border-bottom: 1px solid rgba(148, 163, 184, 0.12);
@@ -162,8 +163,10 @@ customCss: |
     background: transparent !important;
   }
 
-# `namespace` + `app` (app.kubernetes.io/name) or `podSelector` link a service to its
-# pods, which adds the pod status and CPU/memory usage to the tile.
+# `namespace` + `app` link a service to its pods (label app.kubernetes.io/name), which adds
+# the pod status and CPU/memory usage to the tile. `podSelector` overrides the label
+# selector, e.g. to sum up all pods of an app, but `app` still has to be set for the
+# status to show.
 services:
   - Public:
       - Jellyfin:
@@ -186,6 +189,7 @@ services:
           href: https://httpbin.zilinek.cloud
           description: HTTP request and response testing
           namespace: test-app
+          app: httpbin
           podSelector: app=httpbin
   - Media:
       - Jellyfin (internal):
@@ -215,14 +219,15 @@ services:
           href: http://argocd.internal.zilinek.fun
           description: GitOps deployments
           namespace: argocd
-          app: argocd-server
+          app: argocd
+          podSelector: app.kubernetes.io/instance=argocd
       - SigNoz:
           icon: signoz.png
           href: http://signoz.internal.zilinek.fun
           description: Logs, traces and metrics
           namespace: monitoring
           app: signoz
-          podSelector: statefulset.kubernetes.io/pod-name=signoz-0
+          podSelector: app.kubernetes.io/instance=signoz
       - Pi-hole:
           icon: pi-hole.png
           href: http://pihole.internal.zilinek.fun
