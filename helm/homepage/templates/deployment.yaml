@@ -16,7 +16,7 @@ spec:
         app.kubernetes.io/name: {{ .Release.Name }}
       annotations:
         # Homepage reads its config once at startup for some files, so roll on change.
-        checksum/config: {{ toYaml (dict "d" .Values.discovery "s" .Values.settings "sv" .Values.services "w" .Values.widgets "b" .Values.bookmarks) | sha256sum }}
+        checksum/config: {{ toYaml (dict "d" .Values.discovery "s" .Values.settings "sv" .Values.services "w" .Values.widgets "b" .Values.bookmarks "c" .Values.customCss) | sha256sum }}
     spec:
       serviceAccountName: {{ .Release.Name }}
       enableServiceLinks: false

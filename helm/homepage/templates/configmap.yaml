@@ -19,5 +19,6 @@ data:
     {{- toYaml .Values.bookmarks | nindent 4 }}
   docker.yaml: ""
   proxmox.yaml: ""
-  custom.css: ""
+  custom.css: |
+    {{- .Values.customCss | nindent 4 }}
   custom.js: ""

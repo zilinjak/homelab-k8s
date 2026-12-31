@@ -31,19 +31,31 @@ settings:
   headerStyle: clean
   statusStyle: dot
   hideVersion: true
+  disableCollapse: true
+  useEqualHeights: true
+  # CPU and memory of the pods on every tile, without having to click the status dot.
+  showStats: true
   # A list rather than a map so the group order survives Helm's key sorting.
   layout:
     - Public:
+        icon: mdi-earth
         style: row
         columns: 3
     - Media:
+        icon: mdi-movie-open-outline
         style: row
         columns: 3
     - Infrastructure:
+        icon: mdi-server-network
         style: row
         columns: 3
+    - Links:
+        icon: mdi-link-variant
 
 widgets:
+  - greeting:
+      text_size: 3xl
+      text: zilinek.cloud
   - kubernetes:
       cluster:
         show: true
@@ -53,13 +65,108 @@ widgets:
         label: homelab
       nodes:
         show: false
+  - datetime:
+      text_size: lg
+      locale: en-GB
+      format:
+        dateStyle: medium
+        timeStyle: short
+  - openmeteo:
+      label: Prague
+      latitude: 50.0755
+      longitude: 14.4378
+      timezone: Europe/Prague
+      units: metric
+      cache: 15
   - search:
       provider: duckduckgo
       target: _blank
 
-# `namespace` + `app` link a service to its pods (label app.kubernetes.io/name), which adds
-# the pod status and CPU/memory usage to the tile. `podSelector` overrides the label
-# selector, but `app` still has to be set for the status to show.
+customCss: |
+  #page_wrapper {
+    background:
+      radial-gradient(60rem 40rem at 10% -10%, rgba(56, 189, 248, 0.16), transparent 60%),
+      radial-gradient(50rem 36rem at 95% 0%, rgba(129, 140, 248, 0.18), transparent 60%),
+      linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
+  }
+
+  #information-widgets,
+  #layout-groups,
+  #bookmarks,
+  #footer {
+    max-width: 76rem;
+    margin-left: auto !important;
+    margin-right: auto !important;
+  }
+
+  #information-widgets {
+    align-items: center;
+    padding: 1.5rem 0.75rem 1.25rem;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  }
+
+  .information-widget-greeting span {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    background: linear-gradient(90deg, #7dd3fc, #a5b4fc);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+  }
+
+  .services-group {
+    margin-top: 1.25rem;
+  }
+
+  .service-group-name,
+  .bookmark-group-name {
+    font-size: 0.8rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #94a3b8 !important;
+  }
+
+  .services-list {
+    column-gap: 0.9rem !important;
+  }
+
+  .service-card,
+  .bookmark > a {
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    border-radius: 0.9rem !important;
+    background: rgba(30, 41, 59, 0.55) !important;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.6) !important;
+    transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .service-card {
+    margin-bottom: 0.9rem !important;
+    padding: 0.6rem !important;
+  }
+
+  .service-card:hover,
+  .bookmark > a:hover {
+    transform: translateY(-2px);
+    border-color: rgba(125, 211, 252, 0.45);
+    background: rgba(30, 41, 59, 0.85) !important;
+  }
+
+  .service-name {
+    font-size: 0.95rem !important;
+  }
+
+  .service-description {
+    color: #94a3b8 !important;
+  }
+
+  .bookmark-icon {
+    background: transparent !important;
+  }
+
+# `namespace` + `app` (app.kubernetes.io/name) or `podSelector` link a service to its
+# pods, which adds the pod status and CPU/memory usage to the tile.
 services:
   - Public:
       - Jellyfin:
@@ -74,12 +181,14 @@ services:
           description: Health of the homelab services
           namespace: gatus
           app: gatus
+          widget:
+            type: gatus
+            url: http://gatus.gatus.svc.cluster.local
       - Httpbin:
           icon: mdi-api
           href: https://httpbin.zilinek.cloud
           description: HTTP request and response testing
           namespace: test-app
-          app: httpbin
           podSelector: app=httpbin
   - Media:
       - Jellyfin (internal):
@@ -94,6 +203,9 @@ services:
           description: Torrent client
           namespace: plex-media-server
           app: transmission
+          widget:
+            type: transmission
+            url: http://transmission.plex-media-server.svc.cluster.local:9091
       - Filebrowser:
           icon: filebrowser.png
           href: http://filebrowser.internal.zilinek.fun
@@ -124,5 +236,6 @@ services:
 bookmarks:
   - Links:
       - GitHub:
-          - abbr: GH
+          - icon: github-light.png
             href: https://github.com/zilinjak/homelab-k8s
+            description: homelab-k8s
