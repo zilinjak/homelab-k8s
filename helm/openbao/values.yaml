@@ -6,8 +6,30 @@ openbao:
     enabled: false
 
   server:
-    # Standalone mode starts sealed after every pod restart. Unseal with:
-    # kubectl exec -n openbao -it openbao-0 -- bao operator unseal
+    # Auto-unseals with a static key. The secret is created manually (not in git)
+    # with key: unseal.key (32 random bytes). Losing it makes the data unrecoverable.
+    extraVolumes:
+      - type: secret
+        name: openbao-unseal-key
+
+    standalone:
+      config: |
+        ui = true
+
+        listener "tcp" {
+          tls_disable = 1
+          address = "[::]:8200"
+          cluster_address = "[::]:8201"
+        }
+        storage "pebbledb" {
+          path = "/openbao/data/pebbledb"
+        }
+
+        seal "static" {
+          current_key_id = "20270101-1"
+          current_key = "file:///openbao/userconfig/openbao-unseal-key/unseal.key"
+        }
+
     resources:
       requests:
         cpu: 50m
