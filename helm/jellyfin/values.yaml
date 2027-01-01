@@ -21,8 +21,8 @@ media:
   # Optional required pod affinity on app.kubernetes.io/name=<value>. Not needed with
   # local-path: the volume itself pins the pod to its node.
   colocateWith: ""
-  # Transmission/filebrowser manage the files, Jellyfin only reads them.
-  readOnly: true
+  # Writable so Jellyfin can save downloaded subtitles next to the media files.
+  readOnly: false
   # Each entry is mounted from the media volume at /media/<name>.
   libraries:
     - name: movies

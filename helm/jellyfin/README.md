@@ -7,7 +7,8 @@ its historical name from Plex, which has been retired.
 - UI: `http://jellyfin.internal.zilinek.fun` / `https://jellyfin.zilinek.cloud`
 - The media volume is a local-path volume, which pins Jellyfin to the node holding it.
   `media.colocateWith` can add a required pod affinity for storage that needs one.
-- The library is mounted **read-only**; Jellyfin's database, metadata and images live in the
+- The library is mounted **writable** (`media.readOnly: false`) so Jellyfin can save downloaded
+  subtitles next to the media files; Jellyfin's database, metadata and images live in the
   separate `jellyfin-config` PVC. `/cache` (transcodes) is an emptyDir.
 
 ## Library paths
