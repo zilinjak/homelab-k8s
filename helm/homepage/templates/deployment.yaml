@@ -5,7 +5,6 @@ metadata:
   labels:
     app.kubernetes.io/name: {{ .Release.Name }}
 spec:
-  replicas: 1
   revisionHistoryLimit: 3
   selector:
     matchLabels:

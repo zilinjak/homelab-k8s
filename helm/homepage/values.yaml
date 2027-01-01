@@ -11,10 +11,16 @@ ingress:
 
 resources:
   requests:
-    cpu: 10m
-    memory: 200Mi
+    cpu: 50m
+    memory: 384Mi
   limits:
-    memory: 200Mi
+    memory: 384Mi
+
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 3
+  # Percent of the CPU request.
+  targetCPUUtilizationPercentage: 80
 
 # Services are discovered from resources annotated with gethomepage.dev/enabled: "true",
 # on top of the static list in `services` below.
