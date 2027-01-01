@@ -35,6 +35,8 @@ settings:
   useEqualHeights: true
   # CPU and memory of the pods on every tile, without having to click the status dot.
   showStats: true
+  providers:
+    finnhub: "{{HOMEPAGE_VAR_FINNHUB_KEY}}"
   # A list rather than a map so the group order survives Helm's key sorting.
   layout:
     - Public:
@@ -64,7 +66,10 @@ widgets:
         showLabel: true
         label: homelab
       nodes:
-        show: false
+        show: true
+        cpu: true
+        memory: true
+        showLabel: true
   - datetime:
       text_size: lg
       locale: en-GB
@@ -78,6 +83,16 @@ widgets:
       timezone: Europe/Prague
       units: metric
       cache: 15
+  # Finnhub's free tier has no index quotes, so ETFs stand in for the S&P 500, the
+  # Nasdaq 100 and semiconductors.
+  - stocks:
+      provider: finnhub
+      color: true
+      cache: 5
+      watchlist:
+        - SPY
+        - QQQ
+        - SMH
 
 customCss: |
   #page_wrapper {
@@ -163,6 +178,9 @@ customCss: |
     background: transparent !important;
   }
 
+# Credentials are `{{HOMEPAGE_VAR_*}}` placeholders, filled from the `homepage-secrets`
+# Secret, which is created by hand and not kept in git.
+# `siteMonitor` uses in-cluster URLs because cluster DNS cannot resolve *.internal.zilinek.fun.
 # `namespace` + `app` link a service to its pods (label app.kubernetes.io/name), which adds
 # the pod status and CPU/memory usage to the tile. `podSelector` overrides the label
 # selector, e.g. to sum up all pods of an app, but `app` still has to be set for the
@@ -175,12 +193,22 @@ services:
           description: Media server
           namespace: plex-media-server
           app: jellyfin
+          siteMonitor: http://jellyfin.plex-media-server.svc.cluster.local:8096/health
+          widget:
+            type: jellyfin
+            url: http://jellyfin.plex-media-server.svc.cluster.local:8096
+            key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+            version: 2
+            enableBlocks: true
+            # The page is public; keep what is being watched, and by whom, off it.
+            enableNowPlaying: false
       - Status:
           icon: gatus.png
           href: https://status.zilinek.cloud
           description: Health of the homelab services
           namespace: gatus
           app: gatus
+          siteMonitor: http://gatus.gatus.svc.cluster.local
           widget:
             type: gatus
             url: http://gatus.gatus.svc.cluster.local
@@ -191,6 +219,7 @@ services:
           namespace: test-app
           app: httpbin
           podSelector: app=httpbin
+          siteMonitor: http://httpbin.test-app.svc.cluster.local
   - Media:
       - Jellyfin (internal):
           icon: jellyfin.png
@@ -198,12 +227,14 @@ services:
           description: Media server on the home network
           namespace: plex-media-server
           app: jellyfin
+          siteMonitor: http://jellyfin.plex-media-server.svc.cluster.local:8096/health
       - Transmission:
           icon: transmission.png
           href: http://transmission.internal.zilinek.fun
           description: Torrent client
           namespace: plex-media-server
           app: transmission
+          siteMonitor: http://transmission.plex-media-server.svc.cluster.local:9091
           widget:
             type: transmission
             url: http://transmission.plex-media-server.svc.cluster.local:9091
@@ -213,6 +244,12 @@ services:
           description: Media library files
           namespace: plex-media-server
           app: filebrowser
+          siteMonitor: http://filebrowser.plex-media-server.svc.cluster.local
+          widget:
+            type: filebrowser
+            url: http://filebrowser.plex-media-server.svc.cluster.local
+            username: "{{HOMEPAGE_VAR_FILEBROWSER_USER}}"
+            password: "{{HOMEPAGE_VAR_FILEBROWSER_PASS}}"
   - Infrastructure:
       - ArgoCD:
           icon: argo-cd.png
@@ -221,6 +258,7 @@ services:
           namespace: argocd
           app: argocd
           podSelector: app.kubernetes.io/instance=argocd
+          siteMonitor: http://argocd-server.argocd.svc.cluster.local
       - SigNoz:
           icon: signoz.png
           href: http://signoz.internal.zilinek.fun
@@ -228,12 +266,19 @@ services:
           namespace: monitoring
           app: signoz
           podSelector: app.kubernetes.io/instance=signoz
+          siteMonitor: http://signoz.monitoring.svc.cluster.local:8080
       - Pi-hole:
           icon: pi-hole.png
           href: http://pihole.internal.zilinek.fun
           description: DNS and ad blocking
           namespace: pihole
           app: pihole
+          siteMonitor: http://pihole-web.pihole.svc.cluster.local/admin/
+          widget:
+            type: pihole
+            url: http://pihole-web.pihole.svc.cluster.local
+            version: 6
+            key: "{{HOMEPAGE_VAR_PIHOLE_KEY}}"
 
 bookmarks:
   - Links:

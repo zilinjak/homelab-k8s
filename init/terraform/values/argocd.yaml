@@ -8,6 +8,12 @@ configs:
 
   cm:
     exec.enabled: true
+    # Read-only account whose API token feeds the Homepage ArgoCD widget.
+    accounts.homepage: apiKey
+
+  rbac:
+    policy.csv: |
+      g, homepage, role:readonly
 
 server:
   resources:

@@ -27,6 +27,10 @@ spec:
           env:
             - name: HOMEPAGE_ALLOWED_HOSTS
               value: {{ .Values.ingress.host | quote }}
+          envFrom:
+            - secretRef:
+                name: {{ .Release.Name }}-secrets
+                optional: true
           ports:
             - name: http
               containerPort: 3000
