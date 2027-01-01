@@ -119,32 +119,45 @@ customCss: |
     border-bottom: 1px solid rgba(148, 163, 184, 0.12);
   }
 
-  /* Header in two rows: title with date and weather, then hardware with stocks. */
+  /* Header: title on the left with date and stocks stacked on the right, hardware below. */
   #widgets-wrap {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title date"
+      "title stocks"
+      "line line"
+      "hw hw";
     align-items: center;
-    row-gap: 0.9rem;
+    row-gap: 0.6rem;
   }
 
   #widgets-wrap::before {
     content: "";
-    order: 3;
-    flex-basis: 100%;
+    grid-area: line;
     height: 1px;
+    margin: 0.4rem 0;
     background: rgba(148, 163, 184, 0.12);
   }
 
   .information-widget-greeting {
-    order: 1;
+    grid-area: title;
   }
 
   #information-widgets-right {
-    order: 2;
-    flex-grow: 0 !important;
-    margin: 0 0 0 auto !important;
+    grid-area: date;
+    justify-self: end;
+    margin: 0 !important;
+  }
+
+  .information-widget-stocks {
+    grid-area: stocks;
+    justify-self: end;
   }
 
   .widget-container:has(.information-widget-resource) {
-    order: 4;
+    grid-area: hw;
+    justify-self: start;
   }
 
   .widget-container:has(.information-widget-resource) > div:last-child {
@@ -153,9 +166,16 @@ customCss: |
     color: #94a3b8 !important;
   }
 
-  .information-widget-stocks {
-    order: 5;
-    margin-left: auto;
+  @media (max-width: 640px) {
+    #widgets-wrap {
+      grid-template-columns: 1fr;
+      grid-template-areas: "title" "date" "stocks" "line" "hw";
+    }
+
+    #information-widgets-right,
+    .information-widget-stocks {
+      justify-self: start;
+    }
   }
 
   .information-widget-greeting span {
