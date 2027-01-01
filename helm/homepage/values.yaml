@@ -58,18 +58,19 @@ widgets:
   - greeting:
       text_size: 3xl
       text: zilinek.cloud
-  - kubernetes:
-      cluster:
-        show: true
-        cpu: true
-        memory: true
-        showLabel: true
-        label: homelab
-      nodes:
-        show: true
-        cpu: true
-        memory: true
-        showLabel: true
+  # Read from the node the pod runs on. With a single node this says more than the
+  # kubernetes widget, which only repeats the same CPU and memory figures.
+  - resources:
+      label: Raspberry Pi 5 · 4 cores · 8 GB
+      cpu: true
+      memory: true
+      disk: /
+      cputemp: true
+      tempmin: 30
+      tempmax: 85
+      uptime: true
+      units: metric
+      expanded: true
   - datetime:
       text_size: lg
       locale: en-GB
