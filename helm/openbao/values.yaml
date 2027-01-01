@@ -1,0 +1,26 @@
+openbao:
+  fullnameOverride: openbao
+
+  # Secrets reach workloads through Kubernetes Secrets, not sidecar injection.
+  injector:
+    enabled: false
+
+  server:
+    # Standalone mode starts sealed after every pod restart. Unseal with:
+    # kubectl exec -n openbao -it openbao-0 -- bao operator unseal
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        memory: 384Mi
+
+    dataStorage:
+      size: 2Gi
+      storageClass: local-path
+
+    ingress:
+      enabled: true
+      ingressClassName: nginx
+      hosts:
+        - host: openbao.internal.zilinek.fun

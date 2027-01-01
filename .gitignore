@@ -4,3 +4,4 @@ init/terraform/secret.tfvars
 .DS_Store
 helm/postgres/charts/
 helm/gatus/charts/
+helm/openbao/charts/
