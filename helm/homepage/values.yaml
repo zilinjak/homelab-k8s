@@ -119,6 +119,45 @@ customCss: |
     border-bottom: 1px solid rgba(148, 163, 184, 0.12);
   }
 
+  /* Header in two rows: title with date and weather, then hardware with stocks. */
+  #widgets-wrap {
+    align-items: center;
+    row-gap: 0.9rem;
+  }
+
+  #widgets-wrap::before {
+    content: "";
+    order: 3;
+    flex-basis: 100%;
+    height: 1px;
+    background: rgba(148, 163, 184, 0.12);
+  }
+
+  .information-widget-greeting {
+    order: 1;
+  }
+
+  #information-widgets-right {
+    order: 2;
+    flex-grow: 0 !important;
+    margin: 0 0 0 auto !important;
+  }
+
+  .widget-container:has(.information-widget-resource) {
+    order: 4;
+  }
+
+  .widget-container:has(.information-widget-resource) > div:last-child {
+    margin-left: 0;
+    text-align: left;
+    color: #94a3b8 !important;
+  }
+
+  .information-widget-stocks {
+    order: 5;
+    margin-left: auto;
+  }
+
   .information-widget-greeting span {
     font-weight: 700;
     letter-spacing: -0.02em;
