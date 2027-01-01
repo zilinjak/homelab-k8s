@@ -259,6 +259,11 @@ services:
           app: argocd
           podSelector: app.kubernetes.io/instance=argocd
           siteMonitor: http://argocd-server.argocd.svc.cluster.local
+          widget:
+            type: argocd
+            url: http://argocd-server.argocd.svc.cluster.local
+            key: "{{HOMEPAGE_VAR_ARGOCD_TOKEN}}"
+            fields: ["apps", "synced", "outOfSync", "healthy"]
       - SigNoz:
           icon: signoz.png
           href: http://signoz.internal.zilinek.fun
