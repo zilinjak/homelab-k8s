@@ -232,6 +232,11 @@ customCss: |
     background: rgba(30, 41, 59, 0.85) !important;
   }
 
+  /* Hide the pod status dot; `app` is still needed on the tiles for the CPU/memory stats. */
+  .service-tags {
+    display: none !important;
+  }
+
   .service-name {
     font-size: 0.95rem !important;
   }
@@ -246,7 +251,6 @@ customCss: |
 
 # Credentials are `{{HOMEPAGE_VAR_*}}` placeholders, filled from the `homepage-secrets`
 # Secret, which is created by hand and not kept in git.
-# `siteMonitor` uses in-cluster URLs because cluster DNS cannot resolve *.internal.zilinek.fun.
 # `namespace` + `app` link a service to its pods (label app.kubernetes.io/name), which adds
 # the pod status and CPU/memory usage to the tile. `podSelector` overrides the label
 # selector, e.g. to sum up all pods of an app, but `app` still has to be set for the
@@ -259,7 +263,6 @@ services:
           description: Media server
           namespace: plex-media-server
           app: jellyfin
-          siteMonitor: http://jellyfin.plex-media-server.svc.cluster.local:8096/health
           widget:
             type: jellyfin
             url: http://jellyfin.plex-media-server.svc.cluster.local:8096
@@ -274,7 +277,6 @@ services:
           description: Health of the homelab services
           namespace: gatus
           app: gatus
-          siteMonitor: http://gatus.gatus.svc.cluster.local
           widget:
             type: gatus
             url: http://gatus.gatus.svc.cluster.local
@@ -285,7 +287,6 @@ services:
           namespace: test-app
           app: httpbin
           podSelector: app=httpbin
-          siteMonitor: http://httpbin.test-app.svc.cluster.local
   - Media:
       - Jellyfin (internal):
           icon: jellyfin.png
@@ -293,14 +294,12 @@ services:
           description: Media server on the home network
           namespace: plex-media-server
           app: jellyfin
-          siteMonitor: http://jellyfin.plex-media-server.svc.cluster.local:8096/health
       - Transmission:
           icon: transmission.png
           href: http://transmission.internal.zilinek.fun
           description: Torrent client
           namespace: plex-media-server
           app: transmission
-          siteMonitor: http://transmission.plex-media-server.svc.cluster.local:9091
           widget:
             type: transmission
             url: http://transmission.plex-media-server.svc.cluster.local:9091
@@ -310,7 +309,6 @@ services:
           description: Media library files
           namespace: plex-media-server
           app: filebrowser
-          siteMonitor: http://filebrowser.plex-media-server.svc.cluster.local
           widget:
             type: filebrowser
             url: http://filebrowser.plex-media-server.svc.cluster.local
@@ -324,7 +322,6 @@ services:
           namespace: argocd
           app: argocd
           podSelector: app.kubernetes.io/instance=argocd
-          siteMonitor: http://argocd-server.argocd.svc.cluster.local
           widget:
             type: argocd
             url: http://argocd-server.argocd.svc.cluster.local
@@ -337,14 +334,12 @@ services:
           namespace: monitoring
           app: signoz
           podSelector: app.kubernetes.io/instance=signoz
-          siteMonitor: http://signoz.monitoring.svc.cluster.local:8080
       - Pi-hole:
           icon: pi-hole.png
           href: http://pihole.internal.zilinek.fun
           description: DNS and ad blocking
           namespace: pihole
           app: pihole
-          siteMonitor: http://pihole-web.pihole.svc.cluster.local/admin/
           widget:
             type: pihole
             url: http://pihole-web.pihole.svc.cluster.local
