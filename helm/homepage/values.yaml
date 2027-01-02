@@ -5,7 +5,7 @@ image:
 
 ingress:
   className: nginx-external
-  host: zilinek.cloud
+  host: zilinek.net
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
 
@@ -30,8 +30,8 @@ discovery:
   gateway: false
 
 settings:
-  title: zilinek.cloud
-  description: Services running in the zilinek.cloud homelab
+  title: zilinek.net
+  description: Services running in the zilinek.net homelab
   theme: dark
   color: slate
   headerStyle: clean
@@ -63,7 +63,7 @@ settings:
 widgets:
   - greeting:
       text_size: 3xl
-      text: zilinek.cloud
+      text: zilinek.net
   # Read from the node the pod runs on. With a single node this says more than the
   # kubernetes widget, which only repeats the same CPU and memory figures.
   - resources:
@@ -259,7 +259,7 @@ services:
   - Public:
       - Jellyfin:
           icon: jellyfin.png
-          href: https://jellyfin.zilinek.cloud
+          href: https://jellyfin.zilinek.net
           description: Media server
           namespace: plex-media-server
           app: jellyfin
@@ -273,7 +273,7 @@ services:
             enableNowPlaying: false
       - Status:
           icon: gatus.png
-          href: https://status.zilinek.cloud
+          href: https://status.zilinek.net
           description: Health of the homelab services
           namespace: gatus
           app: gatus
@@ -282,7 +282,7 @@ services:
             url: http://gatus.gatus.svc.cluster.local
       - Httpbin:
           icon: mdi-api
-          href: https://httpbin.zilinek.cloud
+          href: https://httpbin.zilinek.net
           description: HTTP request and response testing
           namespace: test-app
           app: httpbin

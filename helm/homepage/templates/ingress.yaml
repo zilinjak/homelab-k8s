@@ -24,4 +24,4 @@ spec:
   tls:
     - hosts:
         - {{ .Values.ingress.host }}
-      secretName: {{ .Release.Name }}-tls-zilinek-cloud
+      secretName: {{ .Release.Name }}-tls-zilinek-net

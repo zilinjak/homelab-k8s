@@ -14,11 +14,11 @@ gatus:
     annotations:
       cert-manager.io/cluster-issuer: letsencrypt-prod
     hosts:
-      - status.zilinek.cloud
+      - status.zilinek.net
     tls:
-      - secretName: gatus-tls-zilinek-cloud
+      - secretName: gatus-tls-zilinek-net
         hosts:
-          - status.zilinek.cloud
+          - status.zilinek.net
 
   # Secret is created manually (not in git), copied from postgres/postgres-credentials
   # with keys: POSTGRES_DB, USERDB_USER, USERDB_PASSWORD
@@ -45,14 +45,14 @@ gatus:
       path: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres.postgres.svc.cluster.local:5432/${POSTGRES_DB}?sslmode=disable"
 
     ui:
-      title: Status | zilinek.cloud
+      title: Status | zilinek.net
       header: Homelab status
-      description: Health of services running in the zilinek.cloud homelab
+      description: Health of services running in the zilinek.net homelab
       buttons:
         - name: Homepage
-          link: https://zilinek.cloud
+          link: https://zilinek.net
         - name: Jellyfin
-          link: https://jellyfin.zilinek.cloud
+          link: https://jellyfin.zilinek.net
         - name: ArgoCD
           link: http://argocd.internal.zilinek.fun
         - name: SigNoz
@@ -67,21 +67,21 @@ gatus:
     endpoints:
       - name: Homepage
         group: public
-        url: https://zilinek.cloud
+        url: https://zilinek.net
         interval: 1m
         conditions:
           - "[STATUS] == 200"
           - "[CERTIFICATE_EXPIRATION] > 72h"
       - name: Jellyfin
         group: public
-        url: https://jellyfin.zilinek.cloud/health
+        url: https://jellyfin.zilinek.net/health
         interval: 1m
         conditions:
           - "[STATUS] == 200"
           - "[CERTIFICATE_EXPIRATION] > 72h"
       - name: Httpbin
         group: public
-        url: https://httpbin.zilinek.cloud/get
+        url: https://httpbin.zilinek.net/get
         interval: 1m
         conditions:
           - "[STATUS] == 200"
@@ -142,7 +142,7 @@ gatus:
         url: 192.168.0.242
         interval: 1m
         dns:
-          query-name: zilinek.cloud
+          query-name: zilinek.net
           query-type: A
         conditions:
           - "[DNS_RCODE] == NOERROR"

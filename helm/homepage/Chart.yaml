@@ -1,6 +1,6 @@
 apiVersion: v2
 name: homepage
-description: Homepage service dashboard, the landing page of zilinek.cloud
+description: Homepage service dashboard, the landing page of zilinek.net
 type: application
 version: 0.1.0
 appVersion: "v2.11.0"

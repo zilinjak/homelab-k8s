@@ -8,20 +8,10 @@ spec:
   ingressClassName: nginx-external
   tls:
   - hosts:
-    - httpbin.zilinek.fun
-    secretName: quickstart-example-tls
+    - httpbin.zilinek.net
+    secretName: httpbin-tls-zilinek-net
   rules:
-  - host: httpbin.zilinek.fun
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: httpbin
-            port:
-              number: 80
-  - host: httpbin.zilinek.cloud
+  - host: httpbin.zilinek.net
     http:
       paths:
       - path: /
@@ -32,23 +22,6 @@ spec:
             port:
               number: 80
 ---
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  name: httpbin-internal
-spec:
-  ingressClassName: nginx
-  rules:
-  - host: httpbin.internal.zilinek.fun
-    http:
-      paths:
-      - path: /
-        pathType: Prefix
-        backend:
-          service:
-            name: httpbin
-            port:
-              number: 80
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

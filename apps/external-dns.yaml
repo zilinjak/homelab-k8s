@@ -19,7 +19,7 @@ spec:
         dryRun: false
         cloudflare:
           enabled: true
-          domainFilter: 'zilinek.cloud'
+          domainFilter: 'zilinek.net'
           target: '37.143.116.177'
           logLevel: 'info'
           dryRun: false
