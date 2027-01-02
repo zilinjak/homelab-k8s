@@ -5,3 +5,4 @@ init/terraform/secret.tfvars
 helm/postgres/charts/
 helm/gatus/charts/
 helm/openbao/charts/
+helm/istio/charts/

@@ -1,0 +1,15 @@
+dependencies:
+- name: base
+  repository: https://blob.istio.io/istio-release/charts
+  version: 1.32.2
+- name: istiod
+  repository: https://blob.istio.io/istio-release/charts
+  version: 1.32.2
+- name: cni
+  repository: https://blob.istio.io/istio-release/charts
+  version: 1.32.2
+- name: ztunnel
+  repository: https://blob.istio.io/istio-release/charts
+  version: 1.32.2
+digest: sha256:991f810ca4e6420a4805e801c49d705408000dd0728befe267de9e1a590a5c7f
+generated: "2027-01-02T01:28:51.322857+01:00"

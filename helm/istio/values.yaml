@@ -1,0 +1,58 @@
+global:
+  # k3s keeps CNI config and binaries outside the default paths.
+  platform: k3s
+  # Applies to the gateway proxies that istiod deploys for Gateway resources.
+  proxy:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+
+# ArgoCD applies server-side; without validationFailurePolicy istiod and ArgoCD fight
+# over failurePolicy on both validating webhooks.
+base:
+  base:
+    validationFailurePolicy: Fail
+
+istiod:
+  profile: ambient
+  base:
+    validationFailurePolicy: Fail
+  autoscaleEnabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 192Mi
+    limits:
+      memory: 384Mi
+
+cni:
+  profile: ambient
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+
+ztunnel:
+  # Defaults to the release name, which is the umbrella chart's here.
+  resourceName: ztunnel
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+# One Gateway per entry; istiod deploys a proxy and a LoadBalancer Service named
+# <name>-istio for each. Addresses come from the MetalLB pool.
+gateways:
+  # *.internal.zilinek.fun, replaces ingress-nginx-internal (192.168.0.240)
+  internal:
+    address: 192.168.0.243
+  # public hosts, replaces ingress-nginx-external (192.168.0.241)
+  external:
+    address: 192.168.0.244
